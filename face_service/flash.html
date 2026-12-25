@@ -1,0 +1,1425 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>训机师学苑控制台 · 设备连接与固件烧录</title>
+<link rel="icon" type="image/png" href="/static/logo.png">
+<style>
+  :root{
+    --bg:#070c18;
+    --panel:rgba(255,255,255,.045);
+    --line:rgba(34,211,238,.16);
+    --cyan:#22d3ee;
+    --cyan-dim:#0891b2;
+    --text:#e8eefc;
+    --muted:#7c8db5;
+    --danger:#f87171;
+    --ok:#34d399;
+    --warn:#fbbf24;
+  }
+  *{box-sizing:border-box}
+  html,body{height:100%}
+  body{
+    margin:0;padding:28px 24px 60px;
+    font-family:system-ui,-apple-system,"Segoe UI","Microsoft YaHei",sans-serif;
+    color:var(--text);
+    background:
+      radial-gradient(1100px 600px at 12% -8%, rgba(34,211,238,.13), transparent 60%),
+      radial-gradient(900px 520px at 92% 4%, rgba(56,89,248,.14), transparent 60%),
+      var(--bg);
+    min-height:100%;
+  }
+  .topbar{display:flex;align-items:center;justify-content:space-between;gap:24px;flex-wrap:wrap;margin-bottom:18px}
+  .brand{display:flex;align-items:center;gap:14px}
+  .brand .logo{
+    width:58px;height:58px;flex:0 0 58px;border-radius:50%;object-fit:cover;background:#fff;
+    box-shadow:0 0 0 1px rgba(34,211,238,.4),0 0 26px rgba(34,211,238,.28),0 6px 18px rgba(0,0,0,.4);
+  }
+  .brand-text{display:flex;flex-direction:column;gap:3px}
+  .brand-title{
+    font-size:19px;font-weight:700;letter-spacing:1px;line-height:1.25;
+    background:linear-gradient(92deg,#e8f6ff 10%,var(--cyan) 55%,#5b8cff 95%);
+    -webkit-background-clip:text;background-clip:text;color:transparent;
+  }
+  .brand-sub{font-size:11.5px;color:var(--muted);letter-spacing:.5px}
+  .brand-sub b{color:var(--cyan);font-weight:500}
+  .navlink{
+    display:inline-flex;align-items:center;gap:6px;padding:9px 15px;border-radius:10px;
+    font-size:12.5px;color:var(--muted);text-decoration:none;border:1px solid var(--line);
+    background:var(--panel);backdrop-filter:blur(14px);transition:.18s;
+  }
+  .navlink:hover{color:var(--cyan);border-color:rgba(34,211,238,.45)}
+
+  /* 步骤条 */
+  .steps{display:flex;gap:10px;margin-bottom:18px;flex-wrap:wrap}
+  .step{
+    flex:1;min-width:170px;display:flex;align-items:center;gap:10px;padding:11px 14px;border-radius:12px;
+    background:var(--panel);border:1px solid var(--line);backdrop-filter:blur(14px);
+    font-size:12.5px;color:var(--muted);transition:.2s;
+  }
+  .step i{
+    width:22px;height:22px;flex:0 0 22px;border-radius:50%;font-style:normal;
+    display:flex;align-items:center;justify-content:center;font-size:11.5px;font-weight:600;
+    border:1px solid var(--line);color:var(--muted);
+  }
+  .step.on{color:var(--text);border-color:rgba(34,211,238,.45);background:rgba(34,211,238,.08)}
+  .step.on i{background:rgba(34,211,238,.18);border-color:rgba(34,211,238,.55);color:var(--cyan)}
+  .step.done{color:#a7f3d0;border-color:rgba(52,211,153,.35)}
+  .step.done i{background:rgba(52,211,153,.18);border-color:rgba(52,211,153,.5);color:var(--ok)}
+
+  /* 单列：①②③ 竖着排，串口控制台放在③的按钮下面整行铺开，
+     否则 420px 的窄栏会把日志挤成 "port 80 / 80 /ws" 这种断词 */
+  .grid{display:grid;grid-template-columns:1fr;gap:18px;align-items:start}
+  .col{display:flex;flex-direction:column;gap:18px}
+
+  .panel{
+    background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:18px;
+    backdrop-filter:blur(18px);box-shadow:0 18px 50px rgba(0,0,0,.32);
+  }
+  .panel h2{
+    margin:0 0 14px;font-size:13px;font-weight:600;letter-spacing:.4px;color:var(--muted);
+    text-transform:uppercase;display:flex;align-items:center;gap:8px;
+  }
+
+  /* 可折叠面板（② 选择固件） */
+  .foldhead{cursor:pointer;user-select:none;margin-bottom:14px}
+  .foldhead:hover{color:var(--text)}
+  .fold-preview{
+    margin-left:auto;font-size:11.5px;font-weight:500;letter-spacing:0;text-transform:none;
+    color:var(--cyan);max-width:55%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
+  }
+  .fold-btn{
+    flex:0 0 auto;width:26px;height:26px;padding:0;border-radius:8px;cursor:pointer;
+    display:inline-flex;align-items:center;justify-content:center;
+    background:rgba(34,211,238,.1);border:1px solid rgba(34,211,238,.32);color:var(--cyan);
+    font-family:inherit;transition:.18s;
+  }
+  .fold-btn:hover{background:rgba(34,211,238,.2);border-color:rgba(34,211,238,.6)}
+  .fold-btn .chev{display:block;font-size:13px;line-height:1;transition:transform .2s ease}
+  .panel.collapsed .fold-btn .chev{transform:rotate(-90deg)}
+  .panel.collapsed .foldhead{margin-bottom:0}
+  .panel.collapsed .panel-body{display:none}
+  .badge{
+    display:inline-block;padding:1px 8px;border-radius:99px;
+    background:rgba(34,211,238,.14);color:var(--cyan);font-size:11px;letter-spacing:0;text-transform:none;
+  }
+  .badge.off{background:rgba(148,163,184,.16);color:#94a3b8}
+  .badge.ok{background:rgba(52,211,153,.16);color:var(--ok)}
+  .badge.err{background:rgba(248,113,113,.16);color:var(--danger)}
+
+  button.btn{
+    padding:10px 16px;border-radius:10px;cursor:pointer;font-size:13px;font-family:inherit;
+    border:1px solid var(--line);background:rgba(255,255,255,.05);color:var(--text);transition:.18s;
+  }
+  button.btn:hover:not(:disabled){background:rgba(255,255,255,.09);border-color:rgba(34,211,238,.45)}
+  button.btn:disabled{opacity:.35;cursor:not-allowed}
+  button.btn.primary{
+    background:linear-gradient(135deg,var(--cyan-dim),#1d4ed8);border-color:transparent;
+    color:#fff;font-weight:600;box-shadow:0 0 22px rgba(34,211,238,.22);
+  }
+  button.btn.primary:hover:not(:disabled){box-shadow:0 0 30px rgba(34,211,238,.4)}
+  button.btn.mini{padding:4px 10px;font-size:11.5px;border-radius:8px}
+
+  .actions{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+  .selbox{display:flex;align-items:center;gap:7px;font-size:11.5px;color:var(--muted)}
+
+  .devgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(132px,1fr));gap:9px;margin-top:14px}
+  .devgrid div{
+    padding:9px 12px;border-radius:10px;background:rgba(4,7,15,.5);border:1px solid rgba(255,255,255,.05);
+  }
+  .devgrid span{display:block;font-size:10.5px;color:var(--muted);margin-bottom:3px}
+  .devgrid b{font-size:13px;font-weight:600;color:var(--cyan);font-variant-numeric:tabular-nums;word-break:break-all}
+
+  .note{
+    margin-top:12px;padding:10px 12px;border-radius:10px;font-size:12px;line-height:1.65;
+    border:1px solid var(--line);background:rgba(255,255,255,.03);color:var(--muted);white-space:pre-line;
+  }
+  .note.warn{border-color:rgba(251,191,36,.42);color:#fde68a;background:rgba(251,191,36,.06)}
+  .note.err{border-color:rgba(248,113,113,.45);color:#fecaca;background:rgba(248,113,113,.06)}
+  .note b{color:var(--cyan)}
+  .note.err b{color:#fecaca}
+
+  /* 固件列表 */
+  .fwlist{max-height:296px;overflow-y:auto;display:flex;flex-direction:column;gap:7px;padding-right:4px}
+  .fw{
+    display:flex;align-items:center;gap:12px;padding:10px 12px;border-radius:11px;cursor:pointer;
+    border:1px solid transparent;background:rgba(4,7,15,.4);transition:.16s;
+  }
+  .fw:hover{border-color:rgba(34,211,238,.4);background:rgba(255,255,255,.045)}
+  .fw.sel{border-color:var(--cyan);background:rgba(34,211,238,.1);box-shadow:0 0 0 1px rgba(34,211,238,.2) inset}
+  .fw .fwmain{flex:1;min-width:0}
+  .fw .nm{font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .fw .meta{font-size:11px;color:var(--muted);margin-top:3px;font-variant-numeric:tabular-nums}
+  .fw .tag{
+    flex:0 0 auto;padding:2px 8px;border-radius:99px;font-size:10.5px;
+    background:rgba(34,211,238,.13);color:var(--cyan);
+  }
+  .fw .tag.bad{background:rgba(248,113,113,.14);color:var(--danger)}
+  .empty{padding:26px 8px;text-align:center;color:var(--muted);font-size:12.5px;line-height:1.7}
+
+  .picked{
+    margin-top:12px;padding:11px 13px;border-radius:10px;font-size:12.5px;line-height:1.6;
+    border:1px dashed var(--line);color:var(--muted);
+  }
+  .picked.on{border-style:solid;border-color:rgba(34,211,238,.45);color:var(--text)}
+  .picked b{color:var(--cyan)}
+
+  /* 进度 */
+  .prog{height:9px;border-radius:99px;background:rgba(4,7,15,.8);border:1px solid var(--line);overflow:hidden;margin:14px 0 8px}
+  .bar{
+    height:100%;width:0;border-radius:99px;transition:width .18s linear;
+    background:linear-gradient(90deg,var(--cyan-dim),var(--cyan));
+    box-shadow:0 0 14px rgba(34,211,238,.6);
+  }
+  .prog.done .bar{background:linear-gradient(90deg,#059669,var(--ok));box-shadow:0 0 14px rgba(52,211,153,.55)}
+  .prog.fail .bar{background:linear-gradient(90deg,#b91c1c,var(--danger));box-shadow:none}
+  .progtxt{font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums;display:flex;justify-content:space-between;gap:10px}
+  .progtxt b{color:var(--text);font-weight:600}
+  /* 擦除进度没有回调，用游走的光条表示"正在跑" */
+  .prog.run .bar{width:32%!important;animation:indet 1.5s ease-in-out infinite}
+  @keyframes indet{0%{margin-left:-32%}100%{margin-left:100%}}
+
+  button.btn.danger{
+    border-color:rgba(248,113,113,.42);color:#fca5a5;
+  }
+  button.btn.danger:hover:not(:disabled){background:rgba(248,113,113,.14);border-color:rgba(248,113,113,.7)}
+
+
+  .addrrow{display:flex;gap:14px;align-items:flex-start;margin-top:14px;flex-wrap:wrap}
+  .addrrow .field{flex:0 0 150px}
+  .addrrow .field label{display:block;font-size:11px;color:var(--muted);margin-bottom:6px;letter-spacing:.3px}
+  input[type=text]{
+    width:100%;padding:10px 12px;border-radius:10px;font-size:13.5px;
+    background:rgba(4,7,15,.7);border:1px solid var(--line);color:var(--text);
+    font-family:Consolas,Menlo,monospace;outline:none;transition:.18s;
+  }
+  input[type=text]:focus{border-color:rgba(34,211,238,.6);box-shadow:0 0 0 3px rgba(34,211,238,.1)}
+  input[type=text].bad{border-color:rgba(248,113,113,.65)}
+
+  /* 控制台（整行铺在③下面，不再 sticky） */
+  .console-panel{grid-column:1 / -1}
+  .log-head{display:flex;align-items:center;gap:10px;margin-bottom:10px}
+  .log-head h2{margin:0;flex:1}
+  .log-head label{display:flex;align-items:center;gap:5px;font-size:11.5px;color:var(--muted);cursor:pointer}
+  .log-head input{accent-color:var(--cyan);margin:0}
+  .console{
+    height:480px;overflow-y:auto;border-radius:10px;padding:10px 12px;
+    background:rgba(2,5,12,.82);border:1px solid var(--line);
+    font-family:Consolas,Menlo,monospace;font-size:12px;line-height:1.7;
+  }
+  .logline{color:#8fa3c8;white-space:pre-wrap;word-break:break-all}
+  .logline.mon{color:#b7c7e6}          /* 设备日志底色，必须排在 ok/err/warn 之前，否则会盖掉它们 */
+  .logline.ok{color:var(--ok)}
+  .logline.err{color:var(--danger)}
+  .logline.warn{color:var(--warn)}
+  .logline.sys{color:var(--cyan)}
+  .logline.benign{color:#5b6b88}      /* 已知无害的错误：压低亮度，别当故障看 */
+  .log-empty{color:var(--muted);text-align:center;padding:150px 0;font-size:12px;font-family:system-ui,sans-serif}
+
+  .toast{position:fixed;right:22px;bottom:22px;display:flex;flex-direction:column;gap:8px;z-index:99;pointer-events:none}
+  .toast div{
+    padding:11px 16px;border-radius:11px;font-size:13px;max-width:340px;
+    background:rgba(9,16,32,.94);border:1px solid var(--line);color:var(--text);
+    backdrop-filter:blur(14px);box-shadow:0 12px 34px rgba(0,0,0,.45);animation:slidein .26s ease;
+  }
+  .toast div.ok{border-color:rgba(52,211,153,.45)}
+  .toast div.err{border-color:rgba(248,113,113,.5)}
+  .toast div.warn{border-color:rgba(251,191,36,.45)}
+  @keyframes slidein{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+
+  /* 页面内确认弹窗：不用原生 confirm（内嵌预览会拦截，且样式割裂） */
+  .dlg-mask{
+    position:fixed;inset:0;z-index:200;background:rgba(2,6,16,.62);
+    backdrop-filter:blur(4px);display:flex;align-items:center;justify-content:center;
+    animation:fadein .16s ease;
+  }
+  @keyframes fadein{from{opacity:0}to{opacity:1}}
+  .dlg{
+    width:min(90vw,400px);padding:20px 20px 16px;border-radius:16px;
+    background:rgba(10,17,34,.97);border:1px solid var(--line);
+    box-shadow:0 24px 60px rgba(0,0,0,.55),0 0 30px rgba(34,211,238,.08);
+    animation:pop .18s ease;
+  }
+  @keyframes pop{from{opacity:0;transform:scale(.96) translateY(6px)}to{opacity:1;transform:none}}
+  .dlg-title{font-size:14px;font-weight:600;color:var(--danger);margin-bottom:10px;letter-spacing:.5px}
+  .dlg-msg{font-size:13px;line-height:1.75;color:var(--text);white-space:pre-line;margin-bottom:18px}
+  .dlg-btns{display:flex;gap:10px;justify-content:flex-end}
+  .dlg-btns .btn{min-width:88px}
+  ::-webkit-scrollbar{width:8px;height:8px}
+  ::-webkit-scrollbar-thumb{background:rgba(34,211,238,.2);border-radius:9px}
+
+  .foot{
+    margin-top:26px;padding-top:14px;border-top:1px solid rgba(34,211,238,.1);
+    display:flex;align-items:center;justify-content:center;gap:8px;flex-wrap:wrap;
+    font-size:11.5px;color:var(--muted);letter-spacing:.4px;
+  }
+  .foot img{width:22px;height:22px;border-radius:50%;object-fit:cover}
+  .foot .sep{opacity:.45}
+  .foot b{color:var(--cyan);font-weight:500}
+
+  details.help{margin-top:18px;border:1px solid var(--line);border-radius:14px;background:var(--panel);padding:0 16px}
+  details.help summary{
+    cursor:pointer;padding:13px 0;font-size:12.5px;color:var(--muted);list-style:none;
+    display:flex;align-items:center;gap:8px;
+  }
+  details.help summary::-webkit-details-marker{display:none}
+  details.help summary::before{content:'?';display:inline-flex;align-items:center;justify-content:center;
+    width:17px;height:17px;border-radius:50%;background:rgba(34,211,238,.15);color:var(--cyan);font-size:11px}
+  details.help .body{padding:0 0 16px;font-size:12.5px;line-height:1.9;color:var(--muted)}
+  details.help .body b{color:var(--cyan)}
+  details.help ol{margin:6px 0 0;padding-left:20px}
+</style>
+</head>
+<body>
+
+<div class="topbar">
+  <div class="brand">
+    <img class="logo" src="/static/logo.png" alt="训机师学苑">
+    <div class="brand-text">
+      <div class="brand-title">设备连接 · 固件烧录</div>
+      <div class="brand-sub"><b>科讯嘉联</b> · AI 训机师实训平台 · 小智 ESP32-S3</div>
+    </div>
+  </div>
+  <a class="navlink" href="/admin">← 返回人脸库</a>
+</div>
+
+<div class="steps">
+  <div class="step on" id="step1"><i>1</i><span>连接设备</span></div>
+  <div class="step" id="step2"><i>2</i><span>选择固件</span></div>
+  <div class="step" id="step3"><i>3</i><span>烧录完成</span></div>
+</div>
+
+<div class="grid">
+  <div class="col">
+
+    <!-- ① 连接设备 -->
+    <section class="panel">
+      <h2>① 连接设备 <span class="badge off" id="connBadge">未连接</span></h2>
+      <div class="actions">
+        <button class="btn primary" id="btnConnect">搜索串口并连接</button>
+      </div>
+
+      <div class="devgrid">
+        <div><span>芯片型号</span><b id="iChip">—</b></div>
+        <div><span>MAC 地址</span><b id="iMac">—</b></div>
+        <div><span>串口</span><b id="iPort">—</b></div>
+      </div>
+
+      <!-- 只在不支持 WebSerial / 非安全上下文时才有内容 -->
+      <div class="note err" id="serialNote" hidden></div>
+    </section>
+
+    <!-- ② 选择固件 -->
+    <section class="panel" id="panelFw">
+      <h2 class="foldhead" id="fwHead">
+        <span>② 选择固件 <span class="badge off" id="fwCount">0</span></span>
+        <span class="fold-preview" id="fwPreview"></span>
+        <button class="fold-btn" id="btnFoldFw" aria-expanded="true" title="折叠 / 展开">
+          <span class="chev">▾</span>
+        </button>
+      </h2>
+      <div class="panel-body" id="fwBody">
+        <div class="actions">
+          <button class="btn" id="btnReloadFw">刷新固件列表</button>
+          <button class="btn" id="btnLocal">从电脑选择 .bin</button>
+          <input type="file" id="fileBin" accept=".bin,application/octet-stream" hidden>
+        </div>
+        <div class="fwlist" id="fwList" style="margin-top:12px">
+          <div class="empty">正在读取固件目录…</div>
+        </div>
+        <div class="picked" id="picked">尚未选择固件</div>
+      </div>
+    </section>
+
+    <!-- ③ 擦除 + 烧录 -->
+    <section class="panel">
+      <h2>③ 擦除闪存 / 烧录 <span class="badge off" id="flashBadge">待开始</span></h2>
+
+      <div class="actions">
+        <button class="btn danger" id="btnErase" disabled>擦除闪存</button>
+      </div>
+
+      <div class="addrrow">
+        <div class="field" style="margin-top:0">
+          <label>烧录地址</label>
+          <input type="text" id="addrInput" value="0x0" spellcheck="false" autocomplete="off">
+        </div>
+      </div>
+
+      <div class="actions" style="gap:16px;margin-top:14px">
+        <label class="selbox"><input type="checkbox" id="optErase"> 烧录前先整片擦除</label>
+        <label class="selbox"><input type="checkbox" id="optVerify" checked> 烧完校验（MD5）</label>
+        <label class="selbox"><input type="checkbox" id="optReset" checked> 烧完自动复位</label>
+        <label class="selbox"><input type="checkbox" id="optMonitor" checked> 复位后进入串口监视</label>
+      </div>
+
+      <div class="prog" id="prog"><div class="bar" id="bar"></div></div>
+      <div class="progtxt"><span id="progTxt">等待开始</span><span id="progRate"></span></div>
+
+      <div class="actions" style="margin-top:14px">
+        <button class="btn primary" id="btnFlash" disabled>开始烧录</button>
+        <button class="btn" id="btnResetDev" disabled>手动重启</button>
+        <button class="btn" id="btnMonitor" disabled>串口监视</button>
+      </div>
+    </section>
+  </div>
+
+  <!-- 控制台：紧跟在③的按钮下面，整行宽度 -->
+  <section class="panel console-panel">
+    <div class="log-head">
+      <h2>串口控制台 <span class="badge off" id="monBadge">未监视</span></h2>
+      <label><input type="checkbox" id="follow" checked>自动滚动</label>
+      <button class="btn mini" id="btnClearLog">清空</button>
+    </div>
+    <div class="console" id="log"><div class="log-empty">连接设备后，esptool 的输出会显示在这里</div></div>
+  </section>
+</div>
+
+<details class="help">
+  <summary>烧录不上？按这个顺序排查</summary>
+  <div class="body">
+    <ol>
+      <li><b>必须是 Chrome / Edge</b>，且地址是 <b>http://localhost:8001/flash</b> 或 <b>127.0.0.1</b>。
+          用局域网 IP 打开时浏览器会禁用串口（安全上下文限制）。</li>
+      <li>串口被别的程序占用：关掉 Arduino IDE 串口监视器、PuTTY、<code>idf.py monitor</code>、串口助手。</li>
+      <li>连不上设备：按住 <b>BOOT</b> 键不放，点一下 <b>RST</b>，再松开 BOOT，然后点「搜索串口并连接」。</li>
+      <li>弹窗里<b>一个串口都没有</b>：说明设备根本没被电脑识别 —— 先看 Windows 设备管理器有没有
+          <b>USB JTAG/serial debug unit</b>，没有就是线只能充电或驱动没装；
+          有的话<b>再点一次「搜索串口并连接」</b>，第二次会列出全部串口，手动挑那个。</li>
+      <li>烧录地址填什么：整片合并镜像（<code>merged-binary</code>）固定 <b>0x0</b>；
+          只烧应用固件用 <b>0x100000</b>（ota_0）、分区表 <b>0x8000</b>、bootloader <b>0x0</b>。
+          <b>0x10000 是唤醒词模型分区（model），写进去会顶掉唤醒词、设备起不来。</b></li>
+      <li>烧录中途失败：先点 <b>「擦除闪存」</b>把片子整片擦一遍再烧；仍失败就换一根<b>能传数据</b>的 Type-C 线（很多线只能充电）。</li>
+      <li>擦完没烧就断了线：设备进不了系统（闪存是空的），按住 <b>BOOT</b> 再点复位进下载模式，重新连接后烧录即可。</li>
+      <li>烧完/擦完<b>黑屏</b>：芯片还停在烧录 stub 里，没跑应用固件。点 <b>「手动重启」</b>（走 USB-JTAG 专用复位序列）；
+          如果仍黑屏，<b>拔掉 Type-C 等 3 秒再插</b>（彻底断电），然后重新连接。</li>
+    </ol>
+  </div>
+</details>
+
+<div class="toast" id="toast"></div>
+
+<footer class="foot">
+  <img src="/static/logo.png" alt="">
+  <span><b>科讯嘉联 · 训机师学苑</b></span>
+  <!-- <span class="sep">|</span>
+  <span>固件烧录基于 esptool-js · 串口全程在浏览器本地，不经服务器</span> -->
+</footer>
+
+<script type="module">
+const $ = s => document.querySelector(s);
+
+/* ---------- 控制台 ---------- */
+const logBox = $('#log');
+let pending = '';
+let logCount = 0;
+
+function addLine(text, cls = '') {
+  const txt = String(text).replace(/\x1b\[[0-9;]*m/g, '').replace(/\r/g, '');
+  if (!txt.trim()) return;
+  logBox.querySelector('.log-empty')?.remove();
+  const d = document.createElement('div');
+  d.className = 'logline' + (cls ? ' ' + cls : '');
+  d.textContent = txt;
+  if (cls && cls.includes('benign')) {
+    d.title = '已知无害：服务器响应完直接关连接，mbedtls 把 conn 关闭当成 recv 失败（OTA 版本检查常见），不影响功能';
+  }
+  logBox.appendChild(d);
+  logCount++;
+  while (logBox.children.length > 600) logBox.removeChild(logBox.firstChild);
+  if ($('#follow').checked) logBox.scrollTop = logBox.scrollHeight;
+}
+const term = {
+  clean() { logBox.innerHTML = ''; logCount = 0; },
+  writeLine(t) { if (pending) { addLine(pending); pending = ''; } addLine(t); },
+  write(t) {
+    pending += String(t);
+    let i;
+    while ((i = pending.indexOf('\n')) >= 0) {
+      addLine(pending.slice(0, i));
+      pending = pending.slice(i + 1);
+    }
+  }
+};
+
+function toast(msg, kind = '') {
+  const el = document.createElement('div');
+  el.className = kind; el.textContent = msg;
+  $('#toast').appendChild(el);
+  setTimeout(() => { el.style.opacity = '0'; el.style.transition = 'opacity .3s'; }, 3400);
+  setTimeout(() => el.remove(), 3800);
+}
+
+// 控制台挪到 ③ 下面之后，烧录/擦除/监视开始前把视线带过去，否则进度看不见
+function jumpToConsole() {
+  setTimeout(() => {
+    const el = document.getElementById('log');
+    if (el) el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  }, 60);
+}
+
+// 页面内确认框（原生 confirm 在内嵌预览里会被拦掉，干脆自己画）
+function askConfirm(message, okText = '确认擦除') {
+  return new Promise(resolve => {
+    const ov = document.createElement('div');
+    ov.className = 'dlg-mask';
+    ov.innerHTML =
+      '<div class="dlg" role="dialog" aria-modal="true">' +
+        '<div class="dlg-title">危险操作确认</div>' +
+        '<div class="dlg-msg"></div>' +
+        '<div class="dlg-btns">' +
+          '<button class="btn dlg-cancel">取消</button>' +
+          '<button class="btn danger dlg-ok"></button>' +
+        '</div>' +
+      '</div>';
+    ov.querySelector('.dlg-msg').textContent = message;
+    ov.querySelector('.dlg-ok').textContent = okText;
+    const close = v => { ov.remove(); document.removeEventListener('keydown', onKey); resolve(v); };
+    const onKey = e => { if (e.key === 'Escape') close(false); };
+    ov.querySelector('.dlg-ok').addEventListener('click', () => close(true));
+    ov.querySelector('.dlg-cancel').addEventListener('click', () => close(false));
+    ov.addEventListener('click', e => { if (e.target === ov) close(false); });
+    document.addEventListener('keydown', onKey);
+    document.body.appendChild(ov);
+    ov.querySelector('.dlg-ok').focus();
+  });
+}
+
+/* ---------- 状态 ---------- */
+const S = {
+  ESPLoader: null, Transport: null,
+  port: null, transport: null, loader: null,
+  connected: false, busy: false,
+  chip: '', mac: '', vid: 0, pid: 0,
+  picked: null,          // { label, size, url | file, chip, valid }
+  flashing: false,
+  /** 串口监视状态（复位后接管串口，持续打印设备日志） */
+  mon: { active: false, stop: false, reader: null, buf: '', rxCount: 0, dec: new TextDecoder('utf-8') },
+};
+
+// 短别名：下面所有监视代码都用 mon.xxx
+const mon = S.mon;
+
+const UI = {
+  setConn(state, text) {
+    const b = $('#connBadge');
+    b.textContent = text;
+    b.className = 'badge ' + (state === 'on' ? 'ok' : state === 'err' ? 'err' : 'off');
+    $('#step1').className = 'step' + (state === 'on' ? ' done' : ' on');
+  },
+  ready(ok) { $('#btnFlash').disabled = !ok; },
+  progress(pct, txt, rate) {
+    $('#bar').style.width = Math.max(0, Math.min(100, pct)) + '%';
+    if (txt !== undefined) $('#progTxt').textContent = txt;
+    $('#progRate').textContent = rate || '';
+  },
+  flashBadge(text, kind) {
+    const b = $('#flashBadge');
+    b.textContent = text;
+    b.className = 'badge ' + (kind || 'off');
+  },
+};
+
+/* ---------- 加载 esptool-js（本地打包，不依赖外网） ---------- */
+(async () => {
+  try {
+    const mod = await import('/static/vendor/esptool.bundle.js');
+    S.ESPLoader = mod.ESPLoader;
+    S.Transport = mod.Transport;
+    addLine('esptool-js 已就绪（本地版）', 'sys');
+  } catch (e) {
+    addLine('esptool-js 加载失败：' + e.message + '\n请确认 static/vendor/esptool.bundle.js 存在', 'err');
+    $('#serialNote').className = 'note err';
+    $('#serialNote').innerHTML =
+      '烧录库加载失败，无法连接设备。请确认 <b>face_service/static/vendor/esptool.bundle.js</b> 存在后刷新页面。';
+  }
+})();
+
+/* WebSerial 环境检查 */
+const serialOK = () => 'serial' in navigator && !!navigator.serial;
+if (!serialOK()) {
+  $('#serialNote').className = 'note err';
+  $('#serialNote').innerHTML =
+    '当前浏览器<b>不支持 WebSerial</b> 串口。<br>请改用 <b>Chrome</b> 或 <b>Edge</b> 打开本页：' +
+    '<b>' + location.origin + '/flash</b>';
+  $('#btnConnect').disabled = true;
+} else if (!window.isSecureContext) {
+  $('#serialNote').className = 'note warn';
+  $('#serialNote').innerHTML =
+    '当前地址 <b>' + location.host + '</b> 不是安全上下文，浏览器会禁止网页访问串口。<br>' +
+    '请在这台电脑上用 <b>http://localhost:8001/flash</b> 打开本页（局域网 IP 不行）。';
+  $('#btnConnect').disabled = true;
+}
+
+/* ---------- 连接 ---------- */
+function vidpid(info) {
+  if (!info || (!info.usbVendorId && !info.usbProductId)) return '—';
+  const hex = n => '0x' + (n || 0).toString(16).toUpperCase().padStart(4, '0');
+  return hex(info.usbVendorId) + ':' + hex(info.usbProductId);
+}
+
+// 烧录波特率固定 460800（USB-Serial-JTAG 下够了）
+// 真需要改就用 URL 参数：/flash?baud=115200
+const BAUD = Number(new URLSearchParams(location.search).get('baud')) || 460800;
+
+// 只列出 ESP32 和常见 USB 转串口芯片。
+// 不带 filters 时浏览器会把蓝牙耳机、蓝牙 SPP 虚拟串口（COM3/COM6 那种"蓝牙外围设备"）
+// 全列出来，选错的概率比选对还高。
+const ESP_FILTERS = [
+  { usbVendorId: 0x303a },                        // 乐鑫原生 USB：USB-Serial-JTAG / USB CDC（S3、C3、C6 直连）
+  { usbVendorId: 0x10c4, usbProductId: 0xea60 },  // CP2102 / CP2104
+  { usbVendorId: 0x1a86, usbProductId: 0x7523 },  // CH340
+  { usbVendorId: 0x1a86, usbProductId: 0x7522 },  // CH340K
+  { usbVendorId: 0x1a86, usbProductId: 0x55d4 },  // CH343
+  { usbVendorId: 0x0403, usbProductId: 0x6001 },  // FT232
+  { usbVendorId: 0x0403, usbProductId: 0x6015 },  // FT231X
+  { usbVendorId: 0x067b, usbProductId: 0x2303 },  // PL2303
+];
+
+// 过滤后一个都没匹配上时，下一次点击自动放宽成"列出全部串口"（不再额外出按钮）
+let wideMode = false;
+
+async function connect() {
+  if (!S.ESPLoader) { toast('烧录库还没加载好，稍等一下', 'warn'); return; }
+  if (S.busy || S.connected) return;
+  S.busy = true;
+  $('#btnConnect').disabled = true;
+  $('#btnConnect').textContent = '连接中…';
+
+  try {
+    const port = wideMode
+      ? await navigator.serial.requestPort()
+      : await navigator.serial.requestPort({ filters: ESP_FILTERS });
+    wideMode = false;
+    S.port = port;
+    const info = port.getInfo ? port.getInfo() : {};
+    S.vid = info.usbVendorId || 0;
+    S.pid = info.usbProductId || 0;
+    $('#iPort').textContent = vidpid(info);
+
+    if (!info.usbVendorId) {
+      addLine('注意：这个串口不是 USB 设备（可能是蓝牙虚拟串口），一般连不上 ESP32', 'warn');
+    } else if (info.usbVendorId !== 0x303a) {
+      addLine('注意：VID 不是乐鑫（0x303A），走的是 USB 转串口芯片，确认一下是不是接错了设备', 'warn');
+    }
+
+    S.transport = new S.Transport(port, true);
+    S.loader = new S.ESPLoader({ transport: S.transport, baudrate: BAUD, terminal: term });
+
+    addLine('正在同步设备，请稍候（约 2~5 秒）…', 'sys');
+    const chip = await S.loader.main();
+    S.chip = chip || (S.loader.chip && S.loader.chip.CHIP_NAME) || '未知芯片';
+    $('#iChip').textContent = S.chip;
+
+    try {
+      S.mac = await S.loader.chip.readMac(S.loader);
+      $('#iMac').textContent = S.mac;
+    } catch (e) { /* 有些芯片读不到，忽略 */ }
+
+    S.connected = true;
+    UI.setConn('on', '已连接 · ' + S.chip);
+    $('#btnResetDev').disabled = false;
+    $('#btnErase').disabled = false;
+    $('#btnMonitor').disabled = false;
+    $('#step2').classList.add('on');
+    addLine('设备已连接：' + S.chip + ' @ ' + BAUD + ' baud', 'ok');
+    refreshFlashBtn();
+  } catch (e) {
+    const name = e && e.name || '';
+    if (name === 'NotFoundError') {
+      if (!wideMode) {
+        // 可能是设备枚举成了意料之外的 VID —— 下次点击放全部串口
+        wideMode = true;
+        addLine('没有匹配到 ESP32 设备（列表里只放 ESP32 和常见 USB 转串口芯片）', 'warn');
+        addLine('再点一次「搜索串口并连接」，这次会列出全部串口，手动挑 "USB JTAG/serial debug unit"', 'warn');
+        toast('没匹配到，再点一次可列出全部串口', 'warn');
+      } else {
+        addLine('已取消选择串口', 'warn');
+        wideMode = false;
+      }
+    } else {
+      addLine('连接失败：' + (e.message || e), 'err');
+      addLine('排查：① 串口被其它软件占用？② 按住 BOOT 点复位再试 ③ 换一根能传数据的线', 'warn');
+      toast('连接失败，请看右侧控制台', 'err');
+    }
+    await cleanup();
+  } finally {
+    S.busy = false;
+    $('#btnConnect').disabled = false;
+    $('#btnConnect').textContent = S.connected ? '断开连接' : '搜索串口并连接';
+  }
+}
+
+async function cleanup() {
+  S.connected = false;
+  await stopMonitor(true);
+  // 端口可能已经随设备重启而失效，close/disconnect 也可能挂住 —— 一律带超时兜底
+  try { if (S.transport) await raceTimeout(S.transport.disconnect(), 1500); } catch (e) {}
+  try { if (S.port) await raceTimeout(S.port.close(), 1500); } catch (e) {}
+  S.transport = null; S.port = null; S.loader = null;
+  UI.setConn('off', '未连接');
+  $('#iChip').textContent = '—';
+  $('#iMac').textContent = '—';
+  $('#iPort').textContent = '—';
+  $('#btnResetDev').disabled = true;
+  $('#btnErase').disabled = true;
+  $('#btnMonitor').disabled = true;
+  $('#btnConnect').textContent = '搜索串口并连接';
+  refreshFlashBtn();
+}
+
+async function disconnect() {
+  if (S.flashing) { toast('正在烧录，不能断开', 'warn'); return; }
+  addLine('已断开设备', 'sys');
+  await cleanup();
+  UI.progress(0, '等待开始', '');
+}
+
+/* ---------- 固件列表 ---------- */
+async function loadFirmware() {
+  const box = $('#fwList');
+  try {
+    const r = await fetch('/api/firmware').then(x => x.json());
+    const items = r.items || [];
+    $('#fwCount').textContent = items.length;
+    if (!items.length) {
+      box.innerHTML = '<div class="empty">固件目录里没有 .bin 文件<br>把 merged-binary.bin 放进「烧录文件」目录，或点「从电脑选择 .bin」</div>';
+      return;
+    }
+    box.innerHTML = '';
+    for (const it of items) {
+      const el = document.createElement('div');
+      el.className = 'fw';
+      if (S.picked && S.picked.id === it.id) el.classList.add('sel');
+      el.dataset.id = it.id;
+      const mb = (it.size / 1048576).toFixed(2) + ' MB';
+      el.innerHTML =
+        '<div class="fwmain">' +
+          '<div class="nm"></div>' +
+          '<div class="meta"></div>' +
+        '</div>' +
+        '<div class="tag' + (it.valid ? '' : ' bad') + '"></div>';
+      el.querySelector('.nm').textContent = it.label;
+      el.querySelector('.meta').textContent =
+        mb + ' · ' + it.mtime + ' · ' + (it.file || '') + (it.source ? ' · ' + it.source : '');
+      el.querySelector('.tag').textContent = it.valid ? (it.chip || '镜像') : '非 ESP 镜像';
+      el.title = it.label + ' — ' + mb;
+      el.addEventListener('click', () => {
+        if (S.flashing) { toast('烧录中不能换固件', 'warn'); return; }
+        box.querySelectorAll('.fw').forEach(x => x.classList.remove('sel'));
+        el.classList.add('sel');
+        S.picked = { id: it.id, label: it.label, size: it.size, url: '/firmware/' + it.id,
+                     chip: it.chip, valid: it.valid };
+        renderPicked();
+      });
+      box.appendChild(el);
+    }
+  } catch (e) {
+    box.innerHTML = '<div class="empty">读取固件列表失败：' + e.message + '</div>';
+  }
+}
+
+function renderPicked() {
+  const p = $('#picked');
+  if (!S.picked) {
+    p.className = 'picked'; p.textContent = '尚未选择固件';
+    $('#fwPreview').textContent = '';
+    refreshFlashBtn(); return;
+  }
+  p.className = 'picked on';
+  const mb = (S.picked.size / 1048576).toFixed(2);
+  p.innerHTML = '已选：<b></b> · ' + mb + ' MB' + (S.picked.chip ? ' · ' + S.picked.chip : '') +
+                (S.picked.valid === false ? '<br><span style="color:#f87171">这个文件开头不是 0xE9，可能不是 ESP 固件</span>' : '');
+  p.querySelector('b').textContent = S.picked.label;
+  $('#fwPreview').textContent = '已选：' + S.picked.label;   // 折叠后标题栏也能看到选了啥
+  refreshFlashBtn();
+}
+
+/* ---------- ② 折叠（状态记在 localStorage，刷新后保持） ---------- */
+const FW_FOLD_KEY = 'flash.fw.folded';
+function setFolded(on, save) {
+  $('#panelFw').classList.toggle('collapsed', on);
+  $('#btnFoldFw').setAttribute('aria-expanded', String(!on));
+  if (save) { try { localStorage.setItem(FW_FOLD_KEY, on ? '1' : '0'); } catch (e) {} }
+}
+// 整个标题栏都可点（按钮在 h2 里，点击会冒泡上来，只绑这一处避免双重切换）
+$('#fwHead').addEventListener('click', () => {
+  setFolded(!$('#panelFw').classList.contains('collapsed'), true);
+});
+try { setFolded(localStorage.getItem(FW_FOLD_KEY) === '1', false); } catch (e) {}
+
+function refreshFlashBtn() {
+  $('#btnFlash').disabled = !(S.connected && S.picked && !S.flashing && !mon.active);
+  if (S.picked) $('#step2').classList.add('done');
+}
+
+$('#btnReloadFw').addEventListener('click', loadFirmware);
+
+$('#btnLocal').addEventListener('click', () => $('#fileBin').click());
+$('#fileBin').addEventListener('change', async e => {
+  const f = e.target.files && e.target.files[0];
+  e.target.value = '';
+  if (!f) return;
+  if (S.flashing) { toast('烧录中不能换固件', 'warn'); return; }
+  const head = new Uint8Array(await f.slice(0, 4).arrayBuffer());
+  const valid = head[0] === 0xE9;
+  S.picked = { id: null, label: f.name, size: f.size, file: f, chip: null, valid };
+  document.querySelectorAll('.fw').forEach(x => x.classList.remove('sel'));
+  renderPicked();
+  if (!valid) toast('这个文件开头不是 0xE9，可能不是 ESP 固件', 'warn');
+});
+
+/* ---------- 擦除 ---------- */
+// 整片擦除（ESP_ERASE_FLASH）。esptool 不提供进度回调，只能给个游走光条 + 计时。
+async function doErase() {
+  if (!S.connected || S.flashing || S.busy) return;
+  if (mon.active) { toast('正在监视串口，先点「停止监视」', 'warn'); return; }
+  const ok = await askConfirm(
+    '确认整片擦除闪存？\n\n' +
+    '设备里所有数据都会被清除：当前固件、Wi-Fi 配网信息、转向标定值、摄像头方向等本地设置。\n\n' +
+    '擦除完成后设备无法启动，必须紧接着烧录固件。',
+    '确认擦除');
+  if (!ok) return;
+
+  S.flashing = true;
+  S.busy = true;
+  $('#btnErase').disabled = true;
+  $('#btnFlash').disabled = true;
+  $('#btnConnect').disabled = true;
+  $('#prog').className = 'prog run';
+  $('#bar').style.width = '';
+  UI.flashBadge('擦除中', 'on');
+  jumpToConsole();
+  UI.progress(0, '正在擦除整片闪存…（16MB 大约 30~60 秒，请勿断开）', '');
+  addLine('开始整片擦除闪存…', 'sys');
+
+  const t0 = performance.now();
+  try {
+    await S.loader.eraseFlash();
+    const sec = ((performance.now() - t0) / 1000).toFixed(1);
+    UI.progress(100, '擦除完成 · 用时 ' + sec + ' 秒 · 现在请烧录固件', '');
+    $('#prog').className = 'prog done';
+    UI.flashBadge('已擦除', 'ok');
+    addLine('整片擦除完成，用时 ' + sec + ' 秒。设备已无固件，请继续烧录。', 'ok');
+    toast('擦除完成，请继续烧录固件', 'ok');
+  } catch (e) {
+    const msg = e && e.message || String(e);
+    UI.progress(0, '擦除失败：' + msg, '');
+    $('#prog').className = 'prog fail';
+    UI.flashBadge('擦除失败', 'err');
+    addLine('擦除失败：' + msg, 'err');
+    toast('擦除失败，请看控制台', 'err');
+  } finally {
+    S.flashing = false;
+    S.busy = false;
+    $('#btnConnect').disabled = false;
+    $('#btnErase').disabled = !S.connected;
+    refreshFlashBtn();
+  }
+}
+
+/* ---------- 烧录 ---------- */
+async function getBytes(p) {
+  if (p.file) return new Uint8Array(await p.file.arrayBuffer());
+  addLine('正在从本机服务读取固件…', 'sys');
+  const r = await fetch(p.url);
+  if (!r.ok) throw new Error('固件下载失败 HTTP ' + r.status);
+  return new Uint8Array(await r.arrayBuffer());
+}
+
+// ⚠️ esptool-js 0.5.4 的 writeFlash 收的是「二进制字符串（bstr）」而不是 Uint8Array：
+// 内部走 bstrToUi8() → data.charCodeAt(i) 逐字节取，直接传 Uint8Array 会抛
+// "A.charCodeAt is not a function"。按 32KB 分块转，5MB 文件也就 160 次，不会卡住。
+function u8ToBstr(u8) {
+  const CHUNK = 0x8000;
+  const parts = [];
+  for (let i = 0; i < u8.length; i += CHUNK) {
+    parts.push(String.fromCharCode.apply(null, u8.subarray(i, i + CHUNK)));
+  }
+  return parts.join('');
+}
+
+// bstr → Uint8Array（校验时用：esptool 会规范化镜像头，得按它改过的字节算 MD5）
+function bstrToU8(s) {
+  const u = new Uint8Array(s.length);
+  for (let i = 0; i < s.length; i++) u[i] = s.charCodeAt(i) & 0xFF;
+  return u;
+}
+
+// MD5：Web Crypto 不提供 MD5，自己实现。已与 Python hashlib 对过 12 组用例
+// （空串 / abc / 边界长度 53~65 / 中文 UTF-8 / 5MB 实固件），全部一致，5MB 约 60ms。
+function md5Hex(u8) {
+  const len = u8.length;
+  const bitLen = len * 8;
+  const total = (((len + 8) >> 6) + 1) * 64;
+  const buf = new Uint8Array(total);
+  buf.set(u8);
+  buf[len] = 0x80;
+  const dv = new DataView(buf.buffer);
+  dv.setUint32(total - 8, bitLen >>> 0, true);
+  dv.setUint32(total - 4, Math.floor(bitLen / 4294967296) >>> 0, true);
+
+  let a0 = 0x67452301 | 0, b0 = 0xefcdab89 | 0, c0 = 0x98badcfe | 0, d0 = 0x10325476 | 0;
+  const S = [7,12,17,22,7,12,17,22,7,12,17,22,7,12,17,22,
+             5,9,14,20,5,9,14,20,5,9,14,20,5,9,14,20,
+             4,11,16,23,4,11,16,23,4,11,16,23,4,11,16,23,
+             6,10,15,21,6,10,15,21,6,10,15,21,6,10,15,21];
+  const K = new Int32Array(64);
+  for (let i = 0; i < 64; i++) K[i] = (Math.floor(Math.abs(Math.sin(i + 1)) * 4294967296)) | 0;
+
+  const M = new Int32Array(16);
+  for (let off = 0; off < total; off += 64) {
+    for (let i = 0; i < 16; i++) M[i] = dv.getInt32(off + i * 4, true);
+    let A = a0, B = b0, C = c0, D = d0;
+    for (let i = 0; i < 64; i++) {
+      let F, g;
+      if (i < 16)      { F = (B & C) | (~B & D);  g = i; }
+      else if (i < 32) { F = (D & B) | (~D & C);  g = (5 * i + 1) % 16; }
+      else if (i < 48) { F = B ^ C ^ D;           g = (3 * i + 5) % 16; }
+      else             { F = C ^ (B | ~D);        g = (7 * i) % 16; }
+      F = (F + A + K[i] + M[g]) | 0;
+      A = D; D = C; C = B;
+      const s = S[i];
+      B = (B + (((F << s) | (F >>> (32 - s))) | 0)) | 0;
+    }
+    a0 = (a0 + A) | 0; b0 = (b0 + B) | 0; c0 = (c0 + C) | 0; d0 = (d0 + D) | 0;
+  }
+  const out = new Uint8Array(16);
+  const odv = new DataView(out.buffer);
+  odv.setInt32(0, a0, true); odv.setInt32(4, b0, true);
+  odv.setInt32(8, c0, true); odv.setInt32(12, d0, true);
+  return [...out].map(b => b.toString(16).padStart(2, '0')).join('');
+}
+
+// "0x10000" / "10000" / "65536" 都能认；非法返回 NaN
+function parseAddr(str) {
+  const s = String(str || '').trim().toLowerCase().replace(/_/g, '');
+  if (!s) return NaN;
+  const n = /^0x[0-9a-f]+$/.test(s) ? parseInt(s, 16)
+          : /^[0-9]+$/.test(s) ? parseInt(s, 10)
+          : NaN;
+  if (Number.isNaN(n) || n < 0 || n > 0xFFFFFF) return NaN;
+  return n;
+}
+
+async function flash() {
+  if (!S.connected || !S.picked || S.flashing) return;
+  if (mon.active) { toast('正在监视串口，先点「停止监视」再烧录', 'warn'); return; }
+
+  const addr = parseAddr($('#addrInput').value);
+  if (Number.isNaN(addr)) {
+    $('#addrInput').classList.add('bad');
+    toast('烧录地址不合法（例：0x0 / 0x10000）', 'err');
+    return;
+  }
+  $('#addrInput').classList.remove('bad');
+
+  S.flashing = true;
+  S.busy = true;
+  $('#btnFlash').disabled = true;
+  $('#btnConnect').disabled = true;
+  $('#btnErase').disabled = true;
+  $('#prog').className = 'prog';
+  UI.flashBadge('烧录中', 'on');
+  jumpToConsole();
+  UI.progress(0, '准备中…', '');
+
+  const t0 = performance.now();
+  let written = 0, total = S.picked.size || 1;
+  let flashed = false;   // 烧录是否真的成功（决定收尾要不要自动复位）
+
+  try {
+    const data = await getBytes(S.picked);
+    total = data.length;
+    if (data[0] !== 0xE9) {
+      throw new Error('固件开头不是 0xE9，不是合法的 ESP 镜像，已中止');
+    }
+    if (addr !== 0 && total > 3 * 1048576) {
+      addLine('注意：这个文件 ' + (total / 1048576).toFixed(1) + 'MB，像是已合并的整片镜像，' +
+              '通常应该写在 0x0，而不是 0x' + addr.toString(16).toUpperCase(), 'warn');
+    }
+    addLine('开始烧录：' + S.picked.label + '（' + (total / 1048576).toFixed(2) + ' MB）@ 0x' +
+            addr.toString(16).toUpperCase(), 'sys');
+
+    // esptool-js 0.5.4 要的是「二进制字符串」，不是 Uint8Array —— 见 u8ToBstr 注释
+    const bstr = u8ToBstr(data);
+
+    await S.loader.writeFlash({
+      fileArray: [{ data: bstr, address: addr }],
+      flashSize: 'keep',
+      flashMode: 'keep',
+      flashFreq: 'keep',
+      eraseAll: $('#optErase').checked,
+      compress: true,
+      reportProgress: (i, w, t) => {
+        written = w;
+        const pct = t ? (w / t) * 100 : 0;
+        const sec = (performance.now() - t0) / 1000;
+        const kbs = sec > 0.3 ? (w / 1024 / sec).toFixed(0) : '';
+        UI.progress(pct, '写入中 ' + pct.toFixed(1) + '% · ' + (w / 1048576).toFixed(2) + ' / ' +
+                    (t / 1048576).toFixed(2) + ' MB', kbs ? kbs + ' KB/s' : '');
+      },
+    });
+
+    // ---------- 校验：让 stub 算 flash 里这段的 MD5，和本地文件对比 ----------
+    // writeFlash 只保证"写完了"，不保证"写对了"。校验才是唯一能证明固件真的在片子里的一步。
+    let verify = 'skip', remoteMd5 = '', localMd5 = '';
+    if ($('#optVerify').checked) {
+      UI.progress(100, '正在校验写入结果…', '');
+      addLine('正在校验（让芯片自己算 flash 里的 MD5）…', 'sys');
+      try {
+        remoteMd5 = String(await withTimeout(S.loader.flashMd5sum(addr, total), 20000, '校验超时') || '').toLowerCase();
+        localMd5 = md5Hex(data);
+        if (remoteMd5 && remoteMd5 === localMd5) {
+          verify = 'ok';
+        } else if (remoteMd5) {
+          // esptool 会把镜像头的 flash 参数规范化一遍，按它改过的字节再算一次
+          try {
+            const fixed = S.loader._updateImageFlashParams(bstr, addr, 'keep', 'keep', 'keep');
+            if (md5Hex(bstrToU8(fixed)) === remoteMd5) verify = 'ok-param';
+          } catch (e2) { /* 私有方法不可用就按不一致处理 */ }
+          if (verify !== 'ok-param') verify = 'bad';
+        }
+      } catch (e) {
+        addLine('校验跳过：' + (e.message || e), 'warn');
+      }
+    }
+
+    if (verify === 'bad') {
+      UI.progress(100, '写入完成，但校验不一致', '');
+      $('#prog').className = 'prog fail';
+      UI.flashBadge('校验失败', 'err');
+      addLine('⚠️ 校验不一致 —— flash 里的内容和本地文件对不上', 'err');
+      addLine('　 flash MD5 = ' + remoteMd5, 'err');
+      addLine('　 本地 MD5  = ' + localMd5, 'err');
+      addLine('建议：勾上「烧录前先整片擦除」重烧一次；仍不一致就换数据线 / 换 USB 口 / 换电脑。', 'warn');
+      toast('校验失败，固件可能没写对', 'err');
+      return;                      // 不进成功分支；finally 仍会解锁界面
+    }
+
+    const sec = ((performance.now() - t0) / 1000).toFixed(1);
+    const verifyTxt = verify === 'ok' ? ' · 校验通过'
+                    : verify === 'ok-param' ? ' · 校验通过（镜像头参数已规范化）'
+                    : ' · 未校验';
+    UI.progress(100, '烧录完成 · 用时 ' + sec + ' 秒' + verifyTxt, '');
+    $('#prog').className = 'prog done';
+    UI.flashBadge(verify === 'skip' ? '已完成' : '已完成 · 已校验', 'ok');
+    $('#step3').className = 'step done';
+    addLine('烧录完成，用时 ' + sec + ' 秒' + verifyTxt, 'ok');
+    if (verify === 'ok' || verify === 'ok-param') {
+      addLine('MD5 ' + localMd5 + ' —— 与 flash 中的内容逐字节一致', 'ok');
+    }
+    toast('固件烧录完成' + (verify === 'skip' ? '' : '，校验通过'), 'ok');
+    flashed = true;
+
+    // ⚠️ 这里**不能 await 复位**：ESP32-S3 走 USB-Serial-JTAG 复位时 USB 会重新枚举，
+    // 老的 SerialPort 可能永远不回包，await 一挂住 finally 就永远不执行，界面全部锁死。
+    // 复位放到 finally 之后异步做，并带超时兜底（见 resetDevice）。
+  } catch (e) {
+    const msg = e && e.message || String(e);
+    UI.progress(0, '烧录失败：' + msg, '');
+    $('#prog').className = 'prog fail';
+    UI.flashBadge('失败', 'err');
+    addLine('烧录失败：' + msg, 'err');
+    addLine('排查：① 先点「擦除闪存」整片擦一遍再烧 ② 换数据线 ③ 按住 BOOT 再点复位后重新连接', 'warn');
+    toast('烧录失败，请看控制台', 'err');
+  } finally {
+    S.flashing = false;
+    S.busy = false;
+    $('#btnConnect').disabled = false;
+    $('#btnErase').disabled = !S.connected;
+    refreshFlashBtn();
+    // 界面先解锁，再异步复位 —— 复位是否卡住不参与"能不能继续操作"的判断
+    if (flashed && $('#optReset').checked) resetDevice(true);
+    else if (flashed && $('#optMonitor').checked && !$('#optReset').checked) {
+      addLine('提示：没勾「烧完自动复位」时芯片还停在 stub 里，串口监视看不到启动日志。', 'warn');
+    }
+  }
+}
+
+/* ---------- 串口监视（烧完复位后持续看设备日志） ---------- */
+// esptool 的 Transport 会一直占着 reader，所以监视前必须先 disconnect（顺带关掉串口），
+// 再重新 open 拿一个干净的 readable 流。USB-JTAG 复位会让 USB 重新枚举，open 可能失败几次 → 重试。
+const MON_BAUD = 115200;
+
+// ESP_LOGx 的级别在**行首**：`I (60) tag: msg` / `W (200) ...` / `E (12) ...`
+// 另外把一类"看着像错、其实无害"的日志降噪成灰色：服务器发完响应直接关 TCP，
+// mbedtls 把 recv 返回 0 当失败（-0x004C = MBEDTLS_ERR_NET_RECV_FAILED），OTA 版本检查必现。
+const BENIGN = [
+  /EspSsl: SSL receive failed: -76/,
+  /esp-tls-mbedtls: read error :-0x004C/,
+  /esp-tls-mbedtls: read error :-0x0050/,   // NET_CONN_RESET，同理
+];
+function monClass(line) {
+  if (BENIGN.some(re => re.test(line))) return 'mon benign';
+  if (/^\s*E \(\d+\)/.test(line)) return 'mon err';
+  if (/^\s*W \(\d+\)/.test(line)) return 'mon warn';
+  return 'mon';
+}
+
+function monBadge(on) {
+  const b = $('#monBadge');
+  b.className = 'badge ' + (on ? 'ok' : 'off');
+  b.textContent = on ? '监视中' : '未监视';
+  $('#btnMonitor').textContent = on ? '停止监视' : '串口监视';
+}
+
+async function openRetry(port, tries = 12) {
+  let lastErr = null;
+  for (let i = 0; i < tries; i++) {
+    try {
+      await port.open({ baudRate: MON_BAUD, bufferSize: 8192 });
+      return true;
+    } catch (e) {
+      lastErr = e;
+      if (/already open/i.test(e.message || '')) {
+        // ⚠ 不能直接当成功：这个"已打开"很可能是上一轮没关干净的残留，
+        // 而且正好没有可读流 —— 那就会变成"打开成功但永远零字节"。
+        // 先把它关掉，下一轮重新开一个干净的。
+        if (port.readable) return true;
+        try { await port.close(); } catch (e2) {}
+        await new Promise(r => setTimeout(r, 150));
+        continue;
+      }
+      await new Promise(r => setTimeout(r, 250));   // 等 USB 枚举稳定
+    }
+  }
+  throw lastErr || new Error('串口打开失败');
+}
+
+/* 复位后设备会从 USB 上消失再重新出现。这里有两个坑，踩过一个：
+   ① 用旧 SerialPort 对象 open() 会成功，但永远读不到字节（僵尸句柄）；
+   ② 只等固定时间就去 open，会打开"正在断开过程中"的旧连接，同样是僵尸。
+   所以必须**先观察到设备消失、再观察到它出现**，才拿这个 port。顺带它也是判断
+   "芯片到底有没有真复位"的唯一硬证据：设备从没消失 = 没复位。 */
+async function waitReenumeration(vid, pid, tries = 24, step = 150) {
+  let gone = false, last = null;
+  for (let i = 0; i < tries; i++) {
+    let ports = [];
+    try { ports = await navigator.serial.getPorts(); } catch (e) { ports = []; }
+    const hit = ports.find(p => {
+      const n = p.getInfo ? p.getInfo() : {};
+      return n.usbVendorId === vid && (!pid || n.usbProductId === pid);
+    });
+    if (!hit) {
+      gone = true;                                  // 设备掉线了
+    } else {
+      last = hit;
+      if (gone) return { port: hit, reenumerated: true };   // 掉线后又回来 = 重枚举完成
+      if (i >= 8) return { port: hit, reenumerated: false }; // 1.2 秒都没掉线 = 没复位
+    }
+    await new Promise(r => setTimeout(r, step));
+  }
+  return { port: last, reenumerated: gone };
+}
+
+/* 打开监视后 4 秒收不到任何字节 → 基本可以断定这个句柄是僵尸，别让用户干等 */
+let monWatchTimer = null;
+function monWatchdog() {
+  clearTimeout(monWatchTimer);
+  monWatchTimer = setTimeout(() => {
+    if (!mon.active || mon.stop) return;
+    if (mon.rxCount > 0) return;
+    addLine('⚠ 串口已打开 4 秒但仍没收到任何字节 —— 这个句柄大概率已经失效（设备重枚举后旧对象会变僵尸）。', 'warn');
+    addLine('　 设备通常是重启成功的：点「搜索串口并连接」重新握手，再点「串口监视」就能看到日志。', 'warn');
+  }, 4000);
+}
+
+async function monitorLoop(port) {
+  while (!mon.stop && port.readable) {
+    let reader;
+    try { reader = port.readable.getReader(); } catch (e) { break; }
+    mon.reader = reader;
+    try {
+      while (true) {
+        const { value, done } = await reader.read();
+        if (done) break;
+        if (!value || !value.length) continue;
+        mon.rxCount += value.length;
+        mon.buf += mon.dec.decode(value, { stream: true });
+        let i;
+        while ((i = mon.buf.indexOf('\n')) >= 0) {
+          const line = mon.buf.slice(0, i).replace(/\r$/, '');
+          mon.buf = mon.buf.slice(i + 1);
+          addLine(line, monClass(line));
+        }
+        if (mon.buf.length > 8192) { addLine(mon.buf, 'mon'); mon.buf = ''; }
+      }
+    } catch (e) {
+      if (!mon.stop) addLine('串口读取中断：' + (e.message || e) + '（设备可能重新枚举了）', 'warn');
+      break;
+    } finally {
+      try { reader.releaseLock(); } catch (e) {}
+      mon.reader = null;
+    }
+  }
+  if (!mon.stop) { mon.active = false; monBadge(false); }
+}
+
+async function startMonitor(auto = false) {
+  if (mon.active) return;
+  if (!S.port) { if (!auto) toast('先连接设备', 'warn'); return; }
+  if (S.flashing) return;
+
+  mon.stop = false;
+  mon.buf = '';
+  mon.dec = new TextDecoder('utf-8');
+  addLine('—— 进入串口监视：设备启动日志会实时出现在这里 ——', 'sys');
+  jumpToConsole();
+
+  // 1) 释放 esptool 占用的 reader（disconnect 会 close 掉串口）
+  try { if (S.transport) await raceTimeout(S.transport.disconnect(), 1500); } catch (e) {}
+  S.transport = null;
+  S.loader = null;              // 监视期间不能再烧录/复位，要烧录先停止监视
+
+  // 2) 复位后换句柄的事由 resetDevice() 统一做（它必须等到"设备消失→再出现"才拿新 port）。
+  //    这里绝不能自己按固定延时抢一个，那会拿到"正在断开中"的旧连接 = 打开成功但永远没数据。
+
+  // 打开前先清掉可能残留的打开状态：disconnect 超时的时候会留下一个"已打开但没有可读流"的端口，
+  // 不清掉的话下一步 open() 会抛 already open，被当成成功，然后零字节。
+  try { await raceTimeout(S.port.close(), 400); } catch (e) {}
+
+  try {
+    await openRetry(S.port);
+  } catch (e) {
+    addLine('串口重新打开失败：' + (e.message || e) + ' —— 设备重新枚举后旧句柄会失效。', 'err');
+    addLine('请点「搜索串口并连接」重新握手（设备已经在跑新固件了），再点「串口监视」。', 'warn');
+    if (!auto) toast('串口打开失败，请重新连接', 'err');
+    await cleanup();
+    return;
+  }
+
+  // 拿不到可读流 = 句柄被上一个实例占着（open 报 already open 被当成成功），
+  // 这种状态下 monitorLoop 会立刻静默退出，必须显式报错而不是让用户干等
+  if (!S.port.readable) {
+    addLine('这个句柄拿不到可读流（说明端口还被上一个实例占着），需要重新握手。', 'err');
+    addLine('点「搜索串口并连接」重新连接即可。', 'warn');
+    if (!auto) toast('串口句柄失效，请重新连接', 'err');
+    await cleanup();
+    return;
+  }
+
+  mon.active = true;
+  mon.rxCount = 0;
+  monBadge(true);
+  $('#btnFlash').disabled = true;
+  $('#btnErase').disabled = true;
+  // 「手动重启」在监视中必须保持可用：此时 loader 已释放，复位改走 port.setSignals()
+  // 直接拨 USB-JTAG 的 DTR/RTS（见 resetViaPort）。以前这里把它 disable 掉，
+  // 结果按钮点了毫无反应——用户只能靠「停止监视」时关串口的副作用把设备复位。
+  $('#btnResetDev').disabled = false;
+  monWatchdog();
+  monitorLoop(S.port);
+}
+
+async function stopMonitor(quiet = false) {
+  mon.stop = true;
+  clearTimeout(monWatchTimer);
+  try { if (mon.reader) await mon.reader.cancel(); } catch (e) {}
+  mon.reader = null;
+  const was = mon.active;
+  mon.active = false;
+  monBadge(false);
+  await new Promise(r => setTimeout(r, 60));   // 等 readLoop 把 reader 锁释放掉，否则 close() 会报 locked
+  if (was && !quiet) addLine('—— 已停止串口监视 ——', 'sys');
+}
+
+/* ---------- 复位 ---------- */
+// USB-Serial-JTAG 上 after('hard_reset') 只拉一次 RTS，对 303A:1001 不起作用（芯片仍留在 stub 里，
+// 表现就是烧完黑屏）。esptool-js 内部其实带了正确序列：resetConstructors.usbJTAGSerialReset，
+// 它走 DTR/RTS 的完整时序（DTR/RTS 组合由 USB-JTAG 硬件响应，不需要 stub 配合），
+// 结尾 DTR=false/RTS=false 即"退出复位、运行应用"。
+function raceTimeout(p, ms) {
+  let timer;
+  const timeout = new Promise(r => { timer = setTimeout(() => r('timeout'), ms); });
+  p.catch(() => {});                      // 超时后底层 promise 再抛也不会变成 unhandledrejection
+  return Promise.race([p.then(() => 'ok', e => 'err:' + (e && e.message || e)), timeout])
+    .finally(() => clearTimeout(timer));
+}
+
+// 同上的"保留返回值"版本：成功时给出原值，超时/失败时抛错
+function withTimeout(p, ms, label = '操作超时') {
+  let timer;
+  const timeout = new Promise((_, rej) => { timer = setTimeout(() => rej(new Error(label)), ms); });
+  p.catch(() => {});
+  return Promise.race([p, timeout]).finally(() => clearTimeout(timer));
+}
+
+const short = r => (r === 'timeout' ? '超时' : String(r).replace(/^err:/, ''));
+
+// 把"调用 → 等 → 超时"包成一次 attempt，同步抛错也吃掉，保证永远有返回值
+async function attempt(fn, ms) {
+  try {
+    const p = fn();
+    if (!p || typeof p.then !== 'function') return 'ok';
+    return await raceTimeout(p, ms);
+  } catch (e) {
+    return 'err:' + ((e && e.message) || e);
+  }
+}
+
+/* 只给外置串口芯片（CH340/CP210x 之类）用。
+   ⚠ USB-JTAG 口（303A:1001）不要走这里：esptool 的 usbJTAGSerialReset 在这块板子上发出去
+   芯片没反应，复位一律走 resetViaPort() 的 DTR/RTS 四帧。 */
+async function tryReset() {
+  // ① 软复位：让 stub 自己重启（stub 还活着才有用）
+  let r = await attempt(() => S.loader.after('soft_reset'), 2000);
+  if (r === 'ok') return 'soft';
+  addLine('软复位没有响应（' + short(r) + '），再试一次 RTS 硬复位…', 'warn');
+
+  // ② 传统 RTS 硬复位
+  r = await attempt(() => S.loader.after('hard_reset'), 2000);
+  if (r === 'ok') return 'hard';
+
+  return r === 'timeout' ? 'timeout' : short(r);
+}
+
+/* 监视模式（S.loader 已释放）下唯一能重启芯片的办法：直接拨 USB-JTAG 的两根控制线。
+   下面是 esptool-js 里 resetConstructors.usbJTAGSerialReset（内部类 USBJTAGSerialReset）的
+   逐帧等价序列，只是不经过 loader / stub：
+     DTR=0 RTS=0  → 100ms → DTR=1 RTS=0  → 100ms → DTR=0 RTS=1  → 100ms → DTR=0 RTS=0
+   最后一步 RTS 抬起、DTR 保持低 = 退出复位且不拉低 IO0，芯片直接从 flash 跑应用。
+   ⚠️ 不能只用「RTS 脉冲」糊弄：中间的 DTR 翻转是序列的一部分，少一步经常复不了位。 */
+async function resetViaPort() {
+  const port = S.port;
+  if (!port) return 'no-port';
+  const sig = (dtr, rts) => withTimeout(
+    port.setSignals({ dataTerminalReady: dtr, requestToSend: rts }), 2000, '设置 DTR/RTS 超时');
+  try {
+    await sig(false, false);
+    await new Promise(r => setTimeout(r, 100));
+    await sig(true, false);
+    await new Promise(r => setTimeout(r, 100));
+    await sig(false, true);
+    await new Promise(r => setTimeout(r, 100));
+    await sig(false, false);
+    return 'usbjtag';
+  } catch (e) {
+    return 'err:' + ((e && e.message) || e);
+  }
+}
+
+/* 复位 = 发 DTR/RTS 四帧信号 → 关串口 → 等设备从 USB 上消失再出现 → 用新句柄打开。
+
+   三个已实测的结论（别凭直觉改回去）：
+   ① 复位序列：`resetViaPort()` 的四帧有效（日志里能看到 ESP-ROM 重启打印）；
+      esptool 的 `usbJTAGSerialReset` 在这块板子上发出去芯片没反应。
+   ② 必须关串口：`S.port.close()` 也是让芯片复位的一环，而且不关就重开必然拿到僵尸句柄。
+   ③ 必须等"消失 → 出现"：设备正在断开的瞬间 open() 也会成功，然后一个字节都读不到。
+      close 的超时也别给长（800ms）：芯片掉线后 close 会一直挂着，拖久了整个掉线窗口就被吞掉。 */
+async function resetDevice(auto = false) {
+  if (S.flashing) { if (!auto) toast('正在烧录，先等它跑完', 'warn'); return; }
+  if (!S.port) { if (!auto) toast('还没连接设备', 'warn'); return; }
+
+  const btn = $('#btnResetDev');
+  const old = btn.textContent;
+  btn.disabled = true;
+  btn.textContent = '重启中…';
+  addLine('正在重启设备…', 'sys');
+
+  // 1) 停掉监视读取，否则 close 会报 locked、并刷一堆"读取中断"
+  mon.stop = true;
+  clearTimeout(monWatchTimer);
+  try { if (mon.reader) await mon.reader.cancel(); } catch (e) {}
+  mon.reader = null;
+  mon.active = false;
+  monBadge(false);
+  await new Promise(r => setTimeout(r, 80));
+
+  // 2) 复位信号：**统一用 DTR/RTS 四帧**（resetViaPort）。
+  //    loader 路径下也别用 esptool 的 usbJTAGSerialReset —— 实测在这块板子上发出去芯片没反应；
+  //    而 resetViaPort 直接作用于同一个 SerialPort，loader 在不在都有效（已验证）。
+  //    只有外置串口芯片（CH340/CP210x）才需要 esptool 那套 RTS 硬复位。
+  if (S.loader && S.pid !== 0x1001) {
+    const how = await tryReset();
+    addLine('复位信号已发送（' + (how === 'soft' ? '软复位' : how === 'hard' ? 'RTS 硬复位' : how) + '）', 'sys');
+  } else {
+    const how = await resetViaPort();
+    addLine('复位信号已发送（' + (how === 'usbjtag' ? 'DTR/RTS 序列' : short(how)) + '）', 'sys');
+  }
+
+  // 3) 释放 esptool + 关串口。⚠ 超时给短一点（800ms）：芯片已经掉线时 close 会一直挂着，
+  //    拖久了会把"设备掉线→回来"整个窗口吞掉，后面就只能拿到旧句柄。
+  try { if (S.transport) await raceTimeout(S.transport.disconnect(), 800); } catch (e) {}
+  try { if (S.port) await raceTimeout(S.port.close(), 800); } catch (e) {}
+  S.transport = null;
+  S.loader = null;
+
+  // 4) 先给 USB 一点时间真的开始断开，再去找"消失" —— 否则第一轮就可能已经看到它回来了
+  await new Promise(r => setTimeout(r, 200));
+  const vid = S.vid, pid = S.pid;
+  addLine('等设备重新枚举…', 'sys');
+  const r = await waitReenumeration(vid, pid);
+  if (r.port) S.port = r.port;
+
+  btn.textContent = old;
+  btn.disabled = false;
+
+  if (!r.port) {
+    addLine('设备没有回到串口列表里 —— 请拔插一次 USB 后点「搜索串口并连接」。', 'err');
+    toast('设备没有回到串口列表，请拔插 USB', 'err');
+    await cleanup();
+    return;
+  }
+
+  if (r.reenumerated) {
+    addLine('设备已重新枚举 —— 复位生效', 'ok');
+    UI.flashBadge('已完成 · 已重启', 'ok');
+  } else {
+    // 没捕捉到掉线段不一定等于没复位（掉线可能发生在 close 和轮询之间的缝隙里），
+    // 所以只提示"无法确认"，真正的判据是下面监视里有没有启动日志。
+    addLine('（没捕捉到 USB 掉线重连，无法确认是否真复位 —— 看下面有没有启动日志即可）', 'warn');
+    UI.flashBadge('已完成 · 已重启', 'ok');
+  }
+
+  // 5) 按勾选决定是否接管串口看启动日志
+  if ($('#optMonitor').checked) {
+    addLine('正在切到串口监视…', 'sys');
+    await startMonitor(true);
+    if (mon.active) {
+      toast(r.reenumerated ? '设备已重启，正在显示串口日志' : '串口已接上，正在等设备日志', 'ok');
+      UI.progress(100, '烧录完成 · 串口监视中', '');
+      UI.flashBadge('已完成 · 监视中', 'ok');
+    }
+    return;
+  }
+
+  toast('设备正在重启，等 2 秒看看屏幕', 'ok');
+  addLine('串口已关闭，需要再烧录请点「搜索串口并连接」重新握手。', 'sys');
+  await cleanup();
+  UI.progress(100, '烧录完成 · 设备已重启', '');
+}
+
+// 一个按钮两用：没连时去连，连上后变成"断开连接"
+$('#btnConnect').addEventListener('click', () => { if (S.connected) disconnect(); else connect(); });
+$('#btnErase').addEventListener('click', doErase);
+$('#btnFlash').addEventListener('click', flash);
+$('#btnResetDev').addEventListener('click', () => resetDevice(false));
+$('#btnMonitor').addEventListener('click', async () => {
+  if (mon.active) {
+    await stopMonitor();
+    await cleanup();            // 释放串口，之后要烧录得重新握手
+    addLine('已停止监视并释放串口。要再烧录请点「搜索串口并连接」。', 'sys');
+    // 说清楚：以前用户会以为"点停止监视才把设备重启了"，其实是关串口的副作用
+    addLine('提示：USB-Serial-JTAG 上关闭串口会让设备复位一次，这是硬件行为，不是重启按钮生效了。', 'sys');
+  } else {
+    await startMonitor(false);
+  }
+});
+$('#btnClearLog').addEventListener('click', () => { logBox.innerHTML = ''; logCount = 0; });
+
+// 地址输入即时校验：非法就描红，不拦着用户打字
+const addrInput = $('#addrInput');
+addrInput.addEventListener('input', () => {
+  addrInput.classList.toggle('bad', addrInput.value.trim() !== '' && Number.isNaN(parseAddr(addrInput.value)));
+});
+addrInput.addEventListener('blur', () => {
+  const v = parseAddr(addrInput.value);
+  if (!Number.isNaN(v)) addrInput.value = '0x' + v.toString(16).toUpperCase();
+});
+
+loadFirmware();
+</script>
+</body>
+</html>

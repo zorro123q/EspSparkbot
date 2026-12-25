@@ -1,0 +1,875 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>训机师学苑控制台 · 人脸库管理</title>
+<link rel="icon" type="image/png" href="/static/logo.png">
+<style>
+  :root{
+    --bg:#070c18;
+    --panel:rgba(255,255,255,.045);
+    --line:rgba(34,211,238,.16);
+    --cyan:#22d3ee;
+    --cyan-dim:#0891b2;
+    --text:#e8eefc;
+    --muted:#7c8db5;
+    --danger:#f87171;
+    --ok:#34d399;
+  }
+  *{box-sizing:border-box}
+  html,body{height:100%}
+  body{
+    margin:0;padding:28px 24px 60px;
+    font-family:system-ui,-apple-system,"Segoe UI","Microsoft YaHei",sans-serif;
+    color:var(--text);
+    background:
+      radial-gradient(1100px 600px at 12% -8%, rgba(34,211,238,.13), transparent 60%),
+      radial-gradient(900px 520px at 92% 4%, rgba(56,89,248,.14), transparent 60%),
+      var(--bg);
+    min-height:100%;
+  }
+  .topbar{
+    display:flex;align-items:center;justify-content:space-between;
+    gap:24px;flex-wrap:wrap;margin-bottom:22px;
+  }
+  .brand{display:flex;align-items:center;gap:14px}
+  .brand .logo{
+    width:58px;height:58px;flex:0 0 58px;border-radius:50%;
+    object-fit:cover;background:#fff;
+    box-shadow:0 0 0 1px rgba(34,211,238,.4),0 0 26px rgba(34,211,238,.28),
+               0 6px 18px rgba(0,0,0,.4);
+  }
+  .brand-text{display:flex;flex-direction:column;gap:3px}
+  .brand-title{
+    font-size:19px;font-weight:700;letter-spacing:1px;line-height:1.25;
+    background:linear-gradient(92deg,#e8f6ff 10%,var(--cyan) 55%,#5b8cff 95%);
+    -webkit-background-clip:text;background-clip:text;color:transparent;
+  }
+  .brand-sub{font-size:11.5px;color:var(--muted);letter-spacing:.5px}
+  .brand-sub b{color:var(--cyan);font-weight:500}
+  .brand .dot{
+    width:9px;height:9px;border-radius:50%;background:var(--cyan);
+    box-shadow:0 0 10px var(--cyan),0 0 22px rgba(34,211,238,.6);
+    animation:pulse 2.4s ease-in-out infinite;
+  }
+  @keyframes pulse{0%,100%{opacity:1}50%{opacity:.35}}
+  .stats{display:flex;gap:10px;flex-wrap:wrap}
+  .navlink{
+    display:inline-flex;align-items:center;gap:6px;padding:9px 15px;border-radius:10px;
+    font-size:12.5px;color:var(--muted);text-decoration:none;border:1px solid var(--line);
+    background:var(--panel);backdrop-filter:blur(14px);transition:.18s;white-space:nowrap;
+  }
+  .navlink:hover{color:var(--cyan);border-color:rgba(34,211,238,.45)}
+  .stat{
+    min-width:96px;padding:9px 14px;border-radius:12px;
+    background:var(--panel);border:1px solid var(--line);
+    backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);
+  }
+  .stat b{display:block;font-size:20px;font-weight:600;line-height:1.2;color:var(--cyan)}
+  .stat span{font-size:11px;color:var(--muted)}
+
+  .grid{display:grid;grid-template-columns:1fr 380px;gap:18px;align-items:start}
+  @media (max-width:900px){.grid{grid-template-columns:1fr}}
+
+  .panel{
+    background:var(--panel);border:1px solid var(--line);border-radius:16px;
+    padding:18px;backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);
+    box-shadow:0 18px 50px rgba(0,0,0,.32);
+  }
+  .panel h2{
+    margin:0 0 14px;font-size:13px;font-weight:600;letter-spacing:.4px;
+    color:var(--muted);text-transform:uppercase;
+  }
+  .panel h2 .badge{
+    display:inline-block;margin-left:6px;padding:1px 7px;border-radius:99px;
+    background:rgba(34,211,238,.14);color:var(--cyan);font-size:11px;
+  }
+
+  .tabs{display:flex;gap:6px;margin-bottom:12px}
+  .tabs button{
+    flex:1;padding:8px 6px;border-radius:10px;cursor:pointer;
+    background:transparent;border:1px solid transparent;color:var(--muted);
+    font-size:13px;font-family:inherit;transition:.18s;
+  }
+  .tabs button:hover{color:var(--text);background:rgba(255,255,255,.04)}
+  .tabs button.on{
+    color:var(--cyan);background:rgba(34,211,238,.1);
+    border-color:rgba(34,211,238,.35);
+    box-shadow:0 0 18px rgba(34,211,238,.12) inset;
+  }
+
+  .stage{
+    position:relative;height:330px;border-radius:12px;overflow:hidden;
+    background:#04070f;border:1px solid rgba(255,255,255,.06);
+    display:flex;align-items:center;justify-content:center;
+  }
+  .stage video,.stage canvas{max-width:100%;max-height:100%;display:none}
+  .stage video.on,.stage canvas.on{display:block}
+  .hint{
+    position:absolute;inset:0;display:flex;align-items:center;justify-content:center;
+    text-align:center;padding:24px;color:var(--muted);font-size:13px;line-height:1.7;
+  }
+  .hint.hide{display:none}
+  .hint.warn{color:#fbbf24}
+  .hint a{color:var(--cyan)}
+
+  .actions{display:flex;gap:8px;margin-top:12px;flex-wrap:wrap}
+  button.btn{
+    padding:10px 16px;border-radius:10px;cursor:pointer;font-size:13px;
+    font-family:inherit;border:1px solid var(--line);
+    background:rgba(255,255,255,.05);color:var(--text);transition:.18s;
+  }
+  button.btn:hover:not(:disabled){background:rgba(255,255,255,.09);border-color:rgba(34,211,238,.45)}
+  button.btn:disabled{opacity:.35;cursor:not-allowed}
+  button.btn.primary{
+    background:linear-gradient(135deg,var(--cyan-dim),#1d4ed8);
+    border-color:transparent;color:#fff;font-weight:600;
+    box-shadow:0 0 22px rgba(34,211,238,.22);
+  }
+  button.btn.primary:hover:not(:disabled){box-shadow:0 0 30px rgba(34,211,238,.4)}
+
+  .field{margin-top:12px}
+  .field label{display:block;font-size:11px;color:var(--muted);margin-bottom:6px;letter-spacing:.3px}
+  input[type=text]{
+    width:100%;padding:11px 13px;border-radius:10px;font-size:14px;
+    background:rgba(4,7,15,.6);border:1px solid var(--line);
+    color:var(--text);font-family:inherit;outline:none;transition:.18s;
+  }
+  input[type=text]:focus{border-color:rgba(34,211,238,.6);box-shadow:0 0 0 3px rgba(34,211,238,.1)}
+
+  .modes{display:flex;gap:8px;margin-top:10px}
+  .modes label{
+    flex:1;display:flex;gap:7px;align-items:center;justify-content:center;
+    padding:9px;border-radius:10px;cursor:pointer;font-size:12.5px;
+    border:1px solid var(--line);background:rgba(255,255,255,.03);
+    color:var(--muted);transition:.18s;
+  }
+  .modes label:hover{border-color:rgba(34,211,238,.35)}
+  .modes input{accent-color:var(--cyan);margin:0}
+  .modes label.on{color:var(--text);border-color:rgba(34,211,238,.5);background:rgba(34,211,238,.09)}
+
+  .verdict{
+    margin-top:12px;padding:11px 13px;border-radius:10px;font-size:12.5px;line-height:1.6;
+    border:1px solid var(--line);background:rgba(255,255,255,.03);color:var(--muted);
+    display:none;
+  }
+  .verdict.on{display:block}
+  .verdict.ok{border-color:rgba(52,211,153,.4);color:#a7f3d0}
+  .verdict.warn{border-color:rgba(251,191,36,.4);color:#fde68a}
+  .verdict.err{border-color:rgba(248,113,113,.4);color:#fecaca}
+
+  .gallery{
+    display:grid;grid-template-columns:repeat(auto-fill,minmax(84px,1fr));
+    gap:8px;max-height:100%;overflow-y:auto;
+    width:100%;align-self:flex-start;padding:10px;
+  }
+  .gallery img{
+    width:100%;aspect-ratio:1/1;object-fit:cover;border-radius:9px;cursor:pointer;
+    border:1px solid transparent;transition:.18s;
+  }
+  .gallery img:hover{border-color:rgba(34,211,238,.6);transform:translateY(-1px)}
+  .gallery img.sel{border-color:var(--cyan);box-shadow:0 0 0 2px rgba(34,211,238,.28)}
+  /* 图库自动刷新开关 */
+  .auto{
+    display:flex;align-items:center;gap:7px;margin-left:auto;
+    font-size:12px;color:var(--muted);cursor:pointer;user-select:none;
+    padding:0 4px;
+  }
+  .auto input{
+    appearance:none;width:32px;height:17px;border-radius:20px;position:relative;
+    background:rgba(148,163,184,.28);cursor:pointer;transition:.2s;flex:0 0 auto;
+  }
+  .auto input::after{
+    content:'';position:absolute;top:2px;left:2px;width:13px;height:13px;border-radius:50%;
+    background:#94a3b8;transition:.2s;
+  }
+  .auto input:checked{background:rgba(34,211,238,.32)}
+  .auto input:checked::after{left:17px;background:var(--cyan);box-shadow:0 0 8px var(--cyan)}
+  .auto.live span{color:var(--cyan)}
+  .auto em{
+    font-style:normal;font-size:10.5px;color:var(--muted);
+    font-variant-numeric:tabular-nums;min-width:30px;
+  }
+
+  .users{max-height:640px;overflow-y:auto}
+  .user{
+    display:flex;align-items:center;gap:12px;padding:11px 12px;border-radius:11px;
+    border:1px solid transparent;transition:.18s;
+  }
+  .user:hover{background:rgba(255,255,255,.04);border-color:var(--line)}
+  .user .avatar{
+    width:34px;height:34px;border-radius:50%;flex:0 0 34px;
+    display:flex;align-items:center;justify-content:center;
+    background:linear-gradient(135deg,rgba(34,211,238,.22),rgba(56,89,248,.22));
+    border:1px solid rgba(34,211,238,.3);color:var(--cyan);
+    font-size:13px;font-weight:600;
+  }
+  .user .info{flex:1;min-width:0}
+  .user .nm{font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .user .sub{font-size:11px;color:var(--muted);margin-top:2px}
+  .user .del{
+    padding:5px 10px;border-radius:8px;font-size:11.5px;cursor:pointer;
+    background:transparent;border:1px solid rgba(248,113,113,.28);
+    color:var(--danger);font-family:inherit;opacity:.55;transition:.18s;
+  }
+  .user:hover .del{opacity:1}
+  .user .del:hover{background:rgba(248,113,113,.14);opacity:1}
+
+  /* 页面内确认弹窗：替代原生 confirm()，内嵌预览环境不会拦截 */
+  .dlg-mask{
+    position:fixed;inset:0;z-index:200;
+    background:rgba(2,6,16,.6);backdrop-filter:blur(4px);-webkit-backdrop-filter:blur(4px);
+    display:flex;align-items:center;justify-content:center;
+    animation:fadein .16s ease;
+  }
+  @keyframes fadein{from{opacity:0}to{opacity:1}}
+  .dlg{
+    width:min(88vw,360px);padding:20px 20px 16px;border-radius:16px;
+    background:rgba(10,17,34,.96);border:1px solid var(--line);
+    box-shadow:0 24px 60px rgba(0,0,0,.55),0 0 30px rgba(34,211,238,.08);
+    animation:pop .18s ease;
+  }
+  @keyframes pop{from{opacity:0;transform:scale(.96) translateY(6px)}to{opacity:1;transform:none}}
+  .dlg-title{font-size:14px;font-weight:600;color:var(--cyan);margin-bottom:10px;letter-spacing:.5px}
+  .dlg-msg{font-size:13px;line-height:1.7;color:var(--text);white-space:pre-line;margin-bottom:18px}
+  .dlg-btns{display:flex;gap:10px;justify-content:flex-end}
+  .dlg-btns .btn{min-width:84px}
+  .empty{padding:26px 8px;text-align:center;color:var(--muted);font-size:12.5px;line-height:1.7}
+
+  .toast{
+    position:fixed;right:22px;bottom:22px;display:flex;flex-direction:column;gap:8px;
+    z-index:99;pointer-events:none;
+  }
+  .toast div{
+    padding:11px 16px;border-radius:11px;font-size:13px;max-width:340px;
+    background:rgba(9,16,32,.94);border:1px solid var(--line);color:var(--text);
+    backdrop-filter:blur(14px);box-shadow:0 12px 34px rgba(0,0,0,.45);
+    animation:slidein .26s ease;
+  }
+  .toast div.ok{border-color:rgba(52,211,153,.45)}
+  .toast div.err{border-color:rgba(248,113,113,.5)}
+  .toast div.warn{border-color:rgba(251,191,36,.45)}
+  @keyframes slidein{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+  ::-webkit-scrollbar{width:8px;height:8px}
+  ::-webkit-scrollbar-thumb{background:rgba(34,211,238,.2);border-radius:9px}
+
+  .foot{
+    margin-top:26px;padding-top:14px;
+    border-top:1px solid rgba(34,211,238,.1);
+    display:flex;align-items:center;justify-content:center;gap:8px;flex-wrap:wrap;
+    font-size:11.5px;color:var(--muted);letter-spacing:.4px;
+  }
+  .foot img{width:22px;height:22px;border-radius:50%;object-fit:cover;vertical-align:middle}
+  .foot .sep{opacity:.45}
+  .foot b{color:var(--cyan);font-weight:500}
+
+  /* 实时日志面板 */
+  .log-panel{grid-column:1 / -1}
+  .log-head{display:flex;align-items:center;gap:10px;margin-bottom:10px}
+  .log-head h2{margin:0;flex:1}
+  .log-head label{
+    display:flex;align-items:center;gap:5px;font-size:11.5px;color:var(--muted);cursor:pointer;
+  }
+  .log-head input{accent-color:var(--cyan);margin:0}
+  .logbox{
+    height:210px;overflow-y:auto;border-radius:10px;padding:10px 12px;
+    background:rgba(4,7,15,.6);border:1px solid var(--line);
+    font-family:Consolas,Menlo,monospace;font-size:11.5px;line-height:1.75;
+  }
+  .logline{color:var(--muted);white-space:pre-wrap;word-break:break-all}
+  .logline.lv-warning{color:#fbbf24}
+  .logline.lv-error{color:#f87171}
+  .logline.hl-ok{color:#34d399}
+  .logline.hl-enroll{color:var(--cyan)}
+  .log-empty{color:var(--muted);text-align:center;padding:60px 0;font-size:12px}
+</style>
+</head>
+<body>
+
+<div class="topbar">
+  <div class="brand">
+    <img class="logo" src="/static/logo.png" alt="训机师学苑">
+    <div class="brand-text">
+      <div class="brand-title">训机师学苑控制台</div>
+      <div class="brand-sub"><b>科讯嘉联</b> · AI 训机师实训平台 · 小智设备人脸识别</div>
+    </div>
+  </div>
+  <div class="stats">
+    <a class="navlink" href="/flash">设备烧录 →</a>
+    <div class="stat"><b id="stPeople">-</b><span>已注册人数</span></div>
+    <div class="stat"><b id="stVecs">-</b><span>特征总数</span></div>
+    <div class="stat"><b id="stThr">-</b><span>匹配阈值</span></div>
+  </div>
+</div>
+
+<div class="grid">
+  <section class="panel">
+    <h2>注册新人</h2>
+
+    <div class="tabs">
+      <button data-tab="cam" class="on">摄像头</button>
+      <button data-tab="file">上传图片</button>
+      <button data-tab="gallery">设备图库</button>
+    </div>
+
+    <div class="stage" id="stage">
+      <video id="video" playsinline autoplay muted></video>
+      <canvas id="canvas"></canvas>
+      <div class="hint" id="hint">正在启动摄像头…</div>
+    </div>
+
+    <div class="actions">
+      <button class="btn primary" id="btnShot">拍一张</button>
+      <button class="btn" id="btnRetake" disabled>重拍</button>
+      <input type="file" id="fileInput" accept="image/*" multiple hidden>
+      <button class="btn" id="btnPick" style="display:none">选择图片</button>
+      <button class="btn" id="btnRefresh" style="display:none">刷新图库</button>
+      <label class="auto" id="autoWrap" style="display:none" title="设备每次识别都会存一张，开着这个就不用手动刷">
+        <input type="checkbox" id="autoRefresh" checked>
+        <span>自动刷新</span>
+        <em id="autoTick"></em>
+      </label>
+    </div>
+
+    <div class="field">
+      <label>姓名（写入人脸库的标识）</label>
+      <input type="text" id="nameInput" placeholder="例如：李四" maxlength="20" autocomplete="off">
+    </div>
+
+    <div class="modes">
+      <label class="on"><input type="radio" name="mode" value="append" checked>追加特征</label>
+      <label><input type="radio" name="mode" value="replace">覆盖这个人</label>
+    </div>
+
+    <div class="verdict" id="verdict"></div>
+
+    <div class="actions">
+      <button class="btn primary" id="btnEnroll" disabled>入库</button>
+      <button class="btn" id="btnClear">清空选择</button>
+    </div>
+  </section>
+
+  <section class="panel">
+    <h2>已注册 <span class="badge" id="userCount">0</span></h2>
+    <div class="users" id="userList"></div>
+  </section>
+
+  <section class="panel log-panel">
+    <div class="log-head">
+      <h2>实时识别日志 <span class="badge" id="logBadge">0</span></h2>
+      <label><input type="checkbox" id="logFollow" checked>自动滚动</label>
+    </div>
+    <div class="logbox" id="logBox"><div class="log-empty">等待日志…（识别、入库、删除都会实时出现在这里）</div></div>
+  </section>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<footer class="foot">
+  <img src="/static/logo.png" alt="">
+  <span><b>科讯嘉联 · 训机师学苑</b></span>
+  <!-- <span class="sep">|</span>
+  <span>小智人脸识别服务 v1.0</span>
+  <span class="sep">|</span>
+  <span>人脸特征仅保存在本机 face_db.json</span> -->
+</footer>
+
+<script>
+const $ = s => document.querySelector(s);
+const video = $('#video'), canvas = $('#canvas'), stage = $('#stage'), hint = $('#hint');
+const verdict = $('#verdict'), nameInput = $('#nameInput');
+const btnShot = $('#btnShot'), btnRetake = $('#btnRetake'), btnPick = $('#btnPick');
+const btnEnroll = $('#btnEnroll'), btnClear = $('#btnClear'), fileInput = $('#fileInput');
+const btnRefresh = $('#btnRefresh');
+const autoWrap = $('#autoWrap'), autoRefresh = $('#autoRefresh'), autoTick = $('#autoTick');
+
+let tab = 'cam';
+let stream = null;
+let current = null;      // { blob, bitmap }
+let previewOK = false;
+
+/* ---------- 工具 ---------- */
+function toast(msg, kind = '') {
+  const el = document.createElement('div');
+  el.className = kind;
+  el.textContent = msg;
+  $('#toast').appendChild(el);
+  setTimeout(() => { el.style.opacity = '0'; el.style.transition = 'opacity .3s'; }, 3200);
+  setTimeout(() => el.remove(), 3600);
+}
+
+function setHint(text, warn = false) {
+  if (text) { hint.textContent = text; hint.className = 'hint' + (warn ? ' warn' : ''); }
+  else { hint.className = 'hint hide'; }
+}
+
+function setVerdict(text, kind) {
+  if (!text) { verdict.className = 'verdict'; verdict.textContent = ''; return; }
+  verdict.className = 'verdict on ' + (kind || '');
+  verdict.textContent = text;
+}
+
+function updateEnrollBtn() {
+  btnEnroll.disabled = !(current && previewOK && nameInput.value.trim());
+}
+
+/* ---------- 画布渲染（按容器 contain 缩放 + 画人脸框） ---------- */
+let lastBbox = null;
+function renderCanvas() {
+  if (!current) return;
+  const dpr = window.devicePixelRatio || 1;
+  const rect = stage.getBoundingClientRect();
+  canvas.width = Math.round(rect.width * dpr);
+  canvas.height = Math.round(rect.height * dpr);
+  canvas.style.width = rect.width + 'px';
+  canvas.style.height = rect.height + 'px';
+  const ctx = canvas.getContext('2d');
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.clearRect(0, 0, rect.width, rect.height);
+
+  const bmp = current.bitmap;
+  const scale = Math.min(rect.width / bmp.width, rect.height / bmp.height);
+  const dw = bmp.width * scale, dh = bmp.height * scale;
+  const dx = (rect.width - dw) / 2, dy = (rect.height - dh) / 2;
+  ctx.drawImage(bmp, dx, dy, dw, dh);
+
+  if (lastBbox) {
+    const [x1, y1, x2, y2] = lastBbox;
+    ctx.strokeStyle = '#22d3ee';
+    ctx.lineWidth = 2;
+    ctx.shadowColor = 'rgba(34,211,238,.9)';
+    ctx.shadowBlur = 14;
+    ctx.strokeRect(dx + x1 * scale, dy + y1 * scale, (x2 - x1) * scale, (y2 - y1) * scale);
+    ctx.shadowBlur = 0;
+  }
+}
+window.addEventListener('resize', () => { if (current) renderCanvas(); });
+
+/* ---------- 摄像头 ---------- */
+function withTimeout(promise, ms, label) {
+  return Promise.race([
+    promise,
+    new Promise((_, rej) => setTimeout(() => rej(new Error(label)), ms))
+  ]);
+}
+
+async function startCam() {
+  if (!window.isSecureContext || !navigator.mediaDevices?.getUserMedia) {
+    video.classList.remove('on');
+    setHint('当前地址不是安全上下文，浏览器禁止调用摄像头。\n请在运行服务的电脑上打开 http://localhost:8001/admin ，\n或直接用「上传图片」「设备图库」两个标签。', true);
+    hint.style.whiteSpace = 'pre-line';
+    return;
+  }
+  if (stream) return;
+  try {
+    stream = await withTimeout(
+      navigator.mediaDevices.getUserMedia({
+        video: { width: { ideal: 1280 }, height: { ideal: 720 }, facingMode: 'user' },
+        audio: false
+      }), 9000, '摄像头打开超时');
+    video.srcObject = stream;
+    video.classList.add('on');
+    canvas.classList.remove('on');
+    setHint('');
+  } catch (e) {
+    setHint('摄像头不可用：' + e.message + '\n直接用「上传图片」或「设备图库」也可以注册。', true);
+    hint.style.whiteSpace = 'pre-line';
+  }
+}
+
+function stopCam() {
+  if (stream) { stream.getTracks().forEach(t => t.stop()); stream = null; }
+  video.srcObject = null;
+  video.classList.remove('on');
+}
+
+async function shoot() {
+  if (!video.videoWidth) { toast('摄像头还没就绪', 'warn'); return; }
+  const c = document.createElement('canvas');
+  c.width = video.videoWidth;
+  c.height = video.videoHeight;
+  c.getContext('2d').drawImage(video, 0, 0);
+  const blob = await new Promise(r => c.toBlob(r, 'image/jpeg', 0.92));
+  await pickBlob(blob);
+  btnRetake.disabled = false;
+  if (stream) stopCam();          // 拍完释放摄像头，省电也避免占用
+}
+
+/* ---------- 选图 + 预检 ---------- */
+async function compress(file, max = 1280) {
+  const bmp = await createImageBitmap(file);
+  const scale = Math.min(1, max / Math.max(bmp.width, bmp.height));
+  if (scale >= 1) return { blob: file, bitmap: bmp };
+  const c = document.createElement('canvas');
+  c.width = Math.round(bmp.width * scale);
+  c.height = Math.round(bmp.height * scale);
+  c.getContext('2d').drawImage(bmp, 0, 0, c.width, c.height);
+  const blob = await new Promise(r => c.toBlob(r, 'image/jpeg', 0.9));
+  return { blob, bitmap: await createImageBitmap(blob) };
+}
+
+async function pickBlob(blob) {
+  const bitmap = await createImageBitmap(blob);
+  current = { blob, bitmap };
+  lastBbox = null;
+  previewOK = false;
+  canvas.classList.add('on');
+  video.classList.remove('on');
+  renderCanvas();
+  setVerdict('正在检测人脸…', '');
+  updateEnrollBtn();
+
+  const fd = new FormData();
+  fd.append('file', blob, 'shot.jpg');
+  try {
+    const r = await fetch('/api/preview', { method: 'POST', body: fd }).then(r => r.json());
+    if (!r.success) {
+      setVerdict(r.result || '检测失败', 'err');
+      hint.style.whiteSpace = 'normal';
+      setHint('这张图没有可用人脸，换一张试试');
+      return;
+    }
+    setHint('');
+    lastBbox = r.bbox;
+    renderCanvas();
+    previewOK = true;
+
+    let msg = `检测到 ${r.faces} 张人脸`;
+    if (r.faces > 1) msg += '，已取最大的一张';
+    msg += ` · 图像 ${r.size[0]}×${r.size[1]}`;
+    if (r.known) {
+      setVerdict(msg + `\n与库中「${r.similar_to}」相似度 ${r.similar_score.toFixed(2)}，像是同一个人`, 'warn');
+    } else if (r.similar_to) {
+      msg += `\n与库中最接近的「${r.similar_to}」相似度 ${r.similar_score.toFixed(2)}，是新面孔`;
+      setVerdict(msg, 'ok');
+    } else {
+      setVerdict(msg + '\n人脸库还是空的', 'ok');
+    }
+    verdict.style.whiteSpace = 'pre-line';
+  } catch (e) {
+    setVerdict('预检请求失败：' + e.message, 'err');
+  }
+  updateEnrollBtn();
+}
+
+async function handleFiles(files) {
+  const list = [...files].filter(f => f.type.startsWith('image/'));
+  if (!list.length) { toast('没选到图片', 'warn'); return; }
+  if (list.length === 1) { await pickBlob(list[0]); return; }
+
+  // 多图 = 批量追加同一个人
+  const name = nameInput.value.trim();
+  if (!name) { toast('批量注册要先填姓名', 'warn'); return; }
+  let ok = 0, fail = 0;
+  for (const f of list) {
+    const r = await enrollOne(name, f, 'append');
+    if (r.success) ok++; else { fail++; if (ok === 0 && fail === 1) toast(errMsg(r), 'warn'); }
+  }
+  toast(`批量入库完成：成功 ${ok} 张${fail ? '，跳过 ' + fail + ' 张' : ''}`, fail ? 'warn' : 'ok');
+  clearPick();
+  refresh();
+}
+
+/* ---------- 入库 ---------- */
+async function enrollOne(name, blob, mode) {
+  const { blob: small } = await compress(blob);
+  const fd = new FormData();
+  fd.append('name', name);
+  fd.append('file', small, 'face.jpg');
+  fd.append('mode', mode);
+  return fetch('/api/enroll', { method: 'POST', body: fd }).then(r => r.json());
+}
+
+async function enroll() {
+  const name = nameInput.value.trim();
+  if (!name) { toast('先填姓名', 'warn'); return; }
+  if (!current) { toast('先拍一张或选一张图', 'warn'); return; }
+  btnEnroll.disabled = true;
+  btnEnroll.textContent = '入库中…';
+  try {
+    const mode = document.querySelector('input[name=mode]:checked').value;
+    const r = await enrollOne(name, current.blob, mode);
+    if (!r.success) {
+      toast(errMsg(r), 'err');
+    } else {
+      toast(`已入库「${r.name}」，共 ${r.total_vecs} 张特征`, 'ok');
+      if (r.warning) toast(r.warning, 'warn');
+      clearPick();
+      refresh();
+    }
+  } catch (e) {
+    toast('请求失败：' + e.message, 'err');
+  } finally {
+    btnEnroll.textContent = '入库';
+    updateEnrollBtn();
+  }
+}
+
+function clearPick() {
+  current = null;
+  previewOK = false;
+  lastBbox = null;
+  canvas.classList.remove('on');
+  setVerdict('');
+  btnRetake.disabled = true;
+  updateEnrollBtn();
+  if (tab === 'cam') { setHint(''); startCam(); }
+  else setHint('选一张图开始');
+}
+
+/* ---------- 删除 ---------- */
+// 页面内确认弹窗：内嵌浏览器/iframe 会拦截原生 confirm()，
+// 导致点删除永远走"取消"，所以自己画一个。
+function askConfirm(message) {
+  return new Promise(resolve => {
+    const ov = document.createElement('div');
+    ov.className = 'dlg-mask';
+    ov.innerHTML = `
+      <div class="dlg" role="dialog" aria-modal="true">
+        <div class="dlg-title">确认操作</div>
+        <div class="dlg-msg"></div>
+        <div class="dlg-btns">
+          <button class="btn dlg-cancel">取消</button>
+          <button class="btn primary dlg-ok">确认删除</button>
+        </div>
+      </div>`;
+    ov.querySelector('.dlg-msg').textContent = message;
+    const close = v => { ov.remove(); document.removeEventListener('keydown', onKey); resolve(v); };
+    const onKey = e => { if (e.key === 'Escape') close(false); };
+    ov.querySelector('.dlg-ok').addEventListener('click', () => close(true));
+    ov.querySelector('.dlg-cancel').addEventListener('click', () => close(false));
+    ov.addEventListener('click', e => { if (e.target === ov) close(false); });
+    document.addEventListener('keydown', onKey);
+    document.body.appendChild(ov);
+    ov.querySelector('.dlg-ok').focus();
+  });
+}
+
+async function del(name) {
+  if (!(await askConfirm(`确认从人脸库删除「${name}」？\n其特征会被清除，photos/ 下的底图会移入 photos/_removed/ 备份目录。`))) return;
+  const r = await fetch('/api/users/' + encodeURIComponent(name), { method: 'DELETE' })
+    .then(r => r.json()).catch(e => ({ success: false, result: e.message }));
+  if (r.success) {
+    toast(`已删除「${name}」${r.photos_moved?.length ? '，底图已移入 photos/_removed/' : ''}`, 'ok');
+    refresh();
+  }
+  else toast(r.result || '删除失败', 'err');
+}
+
+/* ---------- 状态刷新 ---------- */
+async function refresh() {
+  try {
+    const s = await fetch('/api/state').then(r => r.json());
+    $('#stPeople').textContent = s.people;
+    $('#stVecs').textContent = s.vecs;
+    $('#stThr').textContent = s.threshold.toFixed(2);
+    $('#userCount').textContent = s.people;
+
+    const box = $('#userList');
+    if (!s.users.length) {
+      box.innerHTML = '<div class="empty">人脸库是空的<br>先在左边注册第一张脸</div>';
+      return;
+    }
+    box.innerHTML = s.users.map(u => `
+      <div class="user">
+        <div class="avatar">${[...u.name][0] || '?'}</div>
+        <div class="info">
+          <div class="nm">${esc(u.name)}</div>
+          <div class="sub">${u.vecs} 张特征</div>
+        </div>
+        <button class="del" data-name="${esc(u.name)}">删除</button>
+      </div>`).join('');
+    box.querySelectorAll('.del').forEach(b =>
+      b.addEventListener('click', () => del(b.dataset.name)));
+  } catch (e) {
+    console.error(e);
+  }
+}
+
+function esc(s) {
+  return String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+}
+
+// 后端校验失败可能是 {result} 也可能是 FastAPI 的 {detail:[...]}，统一取文案
+function errMsg(r) {
+  if (!r) return '请求失败';
+  if (typeof r.result === 'string') return r.result;
+  if (Array.isArray(r.detail)) return r.detail.map(d => d.msg || JSON.stringify(d)).join('；');
+  if (typeof r.detail === 'string') return r.detail;
+  return '请求失败';
+}
+
+/* ---------- 图库 ---------- */
+// 设备每次识别都会往 uploads/ 存一张图，这里开着自动刷新就能实时看到新图冒出来。
+const GALLERY_EVERY = 3000;     // 3 秒轮询一次：够快，也不至于把 CPU 拖着跑
+let galleryTimer = null;
+let gallerySig = '';            // 文件名指纹 —— 没变化就一个像素都不重绘（防闪烁）
+let gallerySel = null;          // 当前选中的文件名，重绘后保持高亮
+
+function galleryShell() {
+  let g = stage.querySelector('.gallery');
+  if (!g) {
+    g = document.createElement('div');
+    g.className = 'gallery';
+    stage.appendChild(g);
+    canvas.classList.remove('on');
+    video.classList.remove('on');
+    setHint('');
+  }
+  return g;
+}
+
+async function loadGallery(force) {
+  const items = await fetch('/api/gallery?limit=36').then(r => r.json()).catch(() => null);
+  if (items === null) return;                       // 网络抖一下就保留旧画面，不白屏
+  const sig = items.map(it => it.filename).join('|');
+  if (!force && sig === gallerySig) return;         // 没有新图 → 什么都不动
+  gallerySig = sig;
+
+  const g = galleryShell();
+  g.innerHTML = '';
+  if (!items.length) {
+    gallerySel = null;
+    g.innerHTML = '<div class="empty" style="grid-column:1/-1">还没有设备上传的图片<br>对小智说「这是谁」就会存一张</div>';
+    return;
+  }
+  items.forEach(it => {
+    const img = document.createElement('img');
+    img.src = it.url;
+    img.title = it.filename;
+    if (it.filename === gallerySel) img.classList.add('sel');
+    img.addEventListener('click', async () => {
+      gallerySel = it.filename;
+      g.querySelectorAll('img').forEach(i => i.classList.remove('sel'));
+      img.classList.add('sel');
+      const blob = await fetch(it.url).then(r => r.blob());
+      await pickBlob(blob);
+    });
+    g.appendChild(img);
+  });
+}
+
+function stopGalleryAuto() {
+  if (galleryTimer) { clearInterval(galleryTimer); galleryTimer = null; }
+  autoTick.textContent = '';
+  autoWrap.classList.remove('live');
+}
+
+function startGalleryAuto() {
+  stopGalleryAuto();
+  if (!autoRefresh.checked) return;
+  autoWrap.classList.add('live');
+  autoTick.textContent = '每 3 秒';
+  galleryTimer = setInterval(() => {
+    if (document.hidden) return;   // 标签页在后台就别打接口了
+    loadGallery();
+  }, GALLERY_EVERY);
+}
+
+/* ---------- 标签切换 ---------- */
+function switchTab(next) {
+  tab = next;
+  document.querySelectorAll('.tabs button').forEach(b =>
+    b.classList.toggle('on', b.dataset.tab === next));
+  $('#stage').querySelector('.gallery')?.remove();
+  btnPick.style.display = next === 'file' ? '' : 'none';
+  btnShot.style.display = next === 'cam' ? '' : 'none';
+  btnRetake.style.display = next === 'cam' ? '' : 'none';
+  btnRefresh.style.display = next === 'gallery' ? '' : 'none';
+  autoWrap.style.display = next === 'gallery' ? '' : 'none';
+  if (next !== 'gallery') stopGalleryAuto();
+
+  if (next === 'cam') {
+    if (current) { canvas.classList.add('on'); setHint(''); }
+    else startCam();
+  } else if (next === 'file') {
+    stopCam();
+    if (current) { canvas.classList.add('on'); setHint(''); }
+    else setHint('点「选择图片」，或直接把图片拖到页面里');
+    canvas.classList.remove('on');
+    if (current) canvas.classList.add('on');
+  } else {
+    stopCam();
+    loadGallery(true);
+    startGalleryAuto();
+  }
+}
+
+/* ---------- 事件绑定 ---------- */
+document.querySelectorAll('.tabs button').forEach(b =>
+  b.addEventListener('click', () => switchTab(b.dataset.tab)));
+btnShot.addEventListener('click', shoot);
+btnRetake.addEventListener('click', () => { clearPick(); if (tab === 'cam') startCam(); });
+btnPick.addEventListener('click', () => fileInput.click());
+btnRefresh.addEventListener('click', () => loadGallery(true));
+
+// 自动刷新开关：关掉就停轮询，开启时立刻补一次
+autoRefresh.addEventListener('change', () => {
+  if (tab !== 'gallery') return;
+  if (autoRefresh.checked) { loadGallery(); startGalleryAuto(); }
+  else stopGalleryAuto();
+});
+
+// 浏览器标签页切走时暂停，切回来立刻补一次并恢复轮询
+document.addEventListener('visibilitychange', () => {
+  if (tab !== 'gallery') return;
+  if (document.hidden) stopGalleryAuto();
+  else { loadGallery(); startGalleryAuto(); }
+});
+fileInput.addEventListener('change', e => { handleFiles(e.target.files); e.target.value = ''; });
+btnEnroll.addEventListener('click', enroll);
+btnClear.addEventListener('click', clearPick);
+nameInput.addEventListener('input', updateEnrollBtn);
+nameInput.addEventListener('keydown', e => { if (e.key === 'Enter' && !btnEnroll.disabled) enroll(); });
+
+document.querySelectorAll('.modes label').forEach(l => {
+  l.addEventListener('click', () => {
+    document.querySelectorAll('.modes label').forEach(x => x.classList.remove('on'));
+    l.classList.add('on');
+  });
+});
+
+// 拖拽上传
+['dragover', 'drop'].forEach(ev => document.addEventListener(ev, e => e.preventDefault()));
+document.addEventListener('drop', e => {
+  if (e.dataTransfer?.files?.length) handleFiles(e.dataTransfer.files);
+});
+
+refresh();
+
+// 支持 /admin#gallery 直达某个标签页
+const initialTab = (location.hash || '').replace('#', '');
+switchTab(['cam', 'file', 'gallery'].includes(initialTab) ? initialTab : 'cam');
+
+/* ---------- 实时日志（2 秒增量轮询 /api/logs） ---------- */
+let lastLogId = 0;
+function logClass(e) {
+  let c = 'logline lv-' + e.level.toLowerCase();
+  if (e.msg.includes('识别成功')) c += ' hl-ok';
+  else if (e.msg.includes('网页入库') || e.msg.includes('网页删除')) c += ' hl-enroll';
+  return c;
+}
+async function pollLogs() {
+  try {
+    const r = await fetch('/api/logs?after=' + lastLogId).then(x => x.json());
+    if (!r.logs.length) return;
+    lastLogId = r.last;
+    const box = $('#logBox');
+    box.querySelector('.log-empty')?.remove();
+    for (const e of r.logs) {
+      const line = document.createElement('div');
+      line.className = logClass(e);
+      line.textContent = e.msg;
+      box.appendChild(line);
+    }
+    while (box.children.length > 300) box.removeChild(box.firstChild);
+    $('#logBadge').textContent = box.children.length;
+    if ($('#logFollow').checked) box.scrollTop = box.scrollHeight;
+  } catch (e) { /* 服务没起时静默，不打扰页面 */ }
+}
+setInterval(pollLogs, 2000);
+pollLogs();
+</script>
+</body>
+</html>

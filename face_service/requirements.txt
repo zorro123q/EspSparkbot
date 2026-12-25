@@ -1,0 +1,10 @@
+# 依赖清单：pip install -r requirements.txt
+# 首次启动会自动下载 InsightFace buffalo_l 模型（约 300MB，缓存在 ~/.insightface）
+fastapi
+uvicorn[standard]
+python-multipart
+insightface
+onnxruntime
+opencv-python
+numpy
+requests

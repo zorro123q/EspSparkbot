@@ -1,0 +1,39 @@
+tmp/
+components/*
+!components/wifi_remote_control/
+managed_components/
+build/
+.vscode/
+.devcontainer/
+sdkconfig.old
+sdkconfig
+dependencies.lock
+.env
+releases/
+main/assets/lang_config.h
+main/mmap_generate_emoji.h
+.DS_Store
+.cache
+main/mmap_generate_emoji.h
+*.pyc
+*.bin
+mmap_generate_*.h
+
+# 本地工作日志（不要公开）
+.workbuddy/
+
+# 仓库损坏时的临时备份（不要提交）
+.git_broken_*/
+
+# 人脸生物特征数据与运行产物（不要公开）
+face_service/photos/
+face_service/face_db.json
+face_service/.venv/
+face_service/uploads/
+face_service/*.log
+face_service/*.out
+__pycache__/
+
+
+# 底盘参考仓库按上游原样引入，内部资源（含 .bin / 编译缓存）全部保留
+!esp_sparkbot/**
