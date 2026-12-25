@@ -16,12 +16,12 @@
 
 ---
 
-## 1. 核心特性
+## 1. 目前所具有的功能
 
 - **语音链路沿用上游**：离线唤醒 → 流式 ASR → LLM → TTS，OPUS 编码走 WebSocket / MQTT+UDP，支持小智官方服务器或自建服务。
 - **唤醒词「你好小智」**：ESP-SR WakeNet9 模型，由 `sdkconfig.defaults.esp32s3` 的 `CONFIG_SR_WN_WN9_NIHAOXIAOZHI_TTS=y` 决定（换唤醒词必须连 model 分区一起烧，见下文）。
 - **底盘控制**：UART1 单向指令驱动 SparkBot 底盘，MCP 暴露 14 个 `self.chassis.*` 工具（运动、转向校准、灯光、舞蹈）。
-- **3D 骰子**：`cube_view.{h,cc}` 自写软光栅，说一句「掷个骰子」即可动画展示 1~6 点。
+- **3D 骰子**：`cube_view.{h,cc}` 自写软光栅，说一句「掷个骰子」即可动画展示 1~6 点。#这个目前效果不是很好
 - **色块视觉跟随**：`visual_follow.{h,cc}` RGB565 逐像素判色 + 8 邻接洪水填充 + PD 转向 + 距离闭环。
 - **手机网页遥控**：`components/wifi_remote_control/`，常驻 8080 端口的摇杆 / 实时画面 / 电量页面，不依赖路由器。
 - **本地人脸识别**：设备端 `self.camera.identify_person` 把帧上传到 `face_service/`，识别结果直接交给大模型寒暄；配套 `list_known_people`、`set_face_service_url` 工具。
