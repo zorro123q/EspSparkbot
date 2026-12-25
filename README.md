@@ -1,5 +1,13 @@
 # ESP-SparkBot · 小智 AI 桌面机器人二次开发
 
+[![Build My Board](https://github.com/zorro123q/EspSparkbot/actions/workflows/build-my-board.yml/badge.svg?branch=main)](https://github.com/zorro123q/EspSparkbot/actions/workflows/build-my-board.yml)
+[![License](https://img.shields.io/badge/License-MIT%20%2B%20Apache--2.0-blue.svg)](#11-许可与致谢)
+[![ESP-IDF](https://img.shields.io/badge/ESP--IDF-v5.4-000000?logo=espressif)](https://docs.espressif.com/projects/esp-idf/en/v5.4/)
+[![ESP32-S3](https://img.shields.io/badge/MCU-ESP32--S3-red)](https://www.espressif.com/en/products/socs/esp32-s3)
+[![Firmware Release](https://img.shields.io/github/v/release/zorro123q/EspSparkbot?label=firmware)](https://github.com/zorro123q/EspSparkbot/releases)
+
+**简体中文** | [English](README.en.md)
+
 ![ESP-SparkBot 大模型 AI 桌面机器人](docs/esp-sparkbot-cover.png)
 
 基于 [xiaozhi-esp32](https://github.com/78/xiaozhi-esp32) **v1.9.4**（MIT）的二次开发分支：把上游语音助手固件适配到 **ESP-SparkBot** 桌面移动机器人，并扩展出底盘运动控制、3D 骰子、色块视觉跟随、手机网页遥控、本地人脸识别等能力。
