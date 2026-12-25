@@ -116,23 +116,23 @@ No local ESP-IDF needed: `.github/workflows/build-my-board.yml` runs on every pu
 
 | Artifact | Size | Flash offset | Contents | When to use |
 | --- | --- | --- | --- | --- |
-| `xiaozhi-esp-sparkbot-app` | ≈3.9MB | **`0x100000`** (ota_0) | app only | **Regular code updates**; keeps nvs / model, so WiFi config, turn calibration and volume survive |
-| `xiaozhi-esp-sparkbot-merged` | ≈4.9MB | `0x0` | full image: bootloader, partition table, wake word model | Unbricking, partition changes, **changing the wake word**; nvs is 0xFF so **all settings are erased** |
+| `xiaozhi-esp-sparkbot-merged` | ≈4.9MB | **`0x0` (default)** | full image: bootloader, partition table, wake word model | **Default choice**: first flash, unbricking, partition changes and **wake word changes**. nvs is 0xFF, so **WiFi config, turn calibration and volume are erased** |
+| `xiaozhi-esp-sparkbot-app` | ≈3.9MB | `0x100000` (ota_0) | app only | **Incremental update only**: after flashing the matching full image, when you only changed application code. Keeps nvs / model, so all settings survive |
 
-> With an unchanged partition table, `merged[0x100000:]` is byte-identical to `xiaozhi.bin`; if you change the partition table you must flash merged.
+> **Flash the merged image at `0x0` by default**; only flash the app at `0x100000` when the board is already running the same full image and you just want to update the application. With an unchanged partition table, `merged[0x100000:]` is byte-identical to `xiaozhi.bin`; if the partition table changes you must use merged.
 
 ### 4.2 Flashing from the Command Line
 
 Use an environment with esptool (`pip install esptool`), preferably through `python -m esptool`:
 
 ```bash
-# Regular update (recommended)
-python -m esptool --chip esp32s3 --port COMx --baud 921600 \
-  write_flash 0x100000 xiaozhi.bin
-
-# Full flash (unbrick / change wake word)
+# Recommended default: full image at 0x0 (first flash / unbrick / wake word change)
 python -m esptool --chip esp32s3 --port COMx --baud 921600 \
   write_flash 0x0 merged-binary.bin
+
+# Incremental app update only (after flashing the matching full image), at 0x100000
+python -m esptool --chip esp32s3 --port COMx --baud 921600 \
+  write_flash 0x100000 xiaozhi.bin
 ```
 
 Verify the image header afterwards: `magic = 0xE9`, `chip_id = 0x09` (ESP32-S3). A browser WebSerial flasher is available at `face_service/flash.html` (`/flash` route).

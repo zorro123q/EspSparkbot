@@ -116,23 +116,23 @@
 
 | 产物 | 大小 | 烧录偏移 | 内容 | 用途 |
 | --- | --- | --- | --- | --- |
-| `xiaozhi-esp-sparkbot-app` | ≈3.9MB | **`0x100000`**（ota_0） | 只有 app | **日常改代码一律用这个**；不碰 nvs / model，WiFi 配置、转向标定、音量全保留 |
-| `xiaozhi-esp-sparkbot-merged` | ≈4.9MB | `0x0` | 整片，含 bootloader、分区表、唤醒词模型 | 救砖、换分区表、**换唤醒词**；nvs 区是 0xFF，**刷了必丢配置** |
+| `xiaozhi-esp-sparkbot-merged` | ≈4.9MB | **`0x0`（默认推荐）** | 整片，含 bootloader、分区表、唤醒词模型 | **默认首选**：首次烧录、救砖、换分区表、**换唤醒词**都用它；nvs 区是 0xFF，**刷后会清空 WiFi 配置、转向标定、音量** |
+| `xiaozhi-esp-sparkbot-app` | ≈3.9MB | `0x100000`（ota_0） | 只有 app | **仅增量更新**：已经烧过同分区表的整片、之后只想改程序时用；不碰 nvs / model，配置全部保留 |
 
-> 分区表未变的前提下，`merged[0x100000:]` 与 `xiaozhi.bin` 逐字节一致；分区表一改就只能用 merged。
+> **烧录地址默认用 `0x0` 刷整片 merged**；只有设备已经运行同版整片、只需更新应用代码时，才用 `0x100000` 只刷 app。分区表未变的前提下，`merged[0x100000:]` 与 `xiaozhi.bin` 逐字节一致；分区表一改就只能用 merged。
 
 ### 4.2 命令行烧录
 
 用安装了 esptool 的环境（`pip install esptool`），建议走 `python -m esptool`：
 
 ```bash
-# 日常更新（推荐）
-python -m esptool --chip esp32s3 --port COMx --baud 921600 \
-  write_flash 0x100000 xiaozhi.bin
-
-# 整片烧录（救砖 / 换唤醒词）
+# 默认推荐：整片烧录，地址 0x0（首次 / 救砖 / 换唤醒词）
 python -m esptool --chip esp32s3 --port COMx --baud 921600 \
   write_flash 0x0 merged-binary.bin
+
+# 仅增量更新 app（已烧过同版整片后再用），地址 0x100000
+python -m esptool --chip esp32s3 --port COMx --baud 921600 \
+  write_flash 0x100000 xiaozhi.bin
 ```
 
 烧完可校验镜像头部 `magic = 0xE9`、`chip_id = 0x09`（ESP32-S3）。浏览器 WebSerial 烧录页在 `face_service/flash.html`（`/flash` 路由）。
